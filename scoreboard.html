@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TCG Scoreboard Overlay</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: transparent; font-family: 'Segoe UI', sans-serif; color: white; font-weight: bold; overflow: hidden; }
+        
+        #scoreboard-container { 
+            display: flex; align-items: center; justify-content: center; 
+            width: 1100px; height: 90px; margin: 20px auto; 
+            background: rgba(10, 10, 10, 0.98); 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8); 
+            border-radius: 4px; border: 1px solid #444; 
+        }
+        
+        .player-block { display: flex; align-items: center; flex: 1; padding: 0 20px; min-width: 0; height: 100%; }
+        .p1 { justify-content: center; text-align: center; }
+        .p2 { justify-content: center; text-align: center; }
+
+        .name-container { 
+            flex-grow: 1; min-width: 0; display: flex; 
+            align-items: center; height: 80px; 
+            overflow: hidden;
+        }
+        .p1 .name-container { justify-content: flex-end; }
+        .p2 .name-container { justify-content: flex-start; }
+
+        .name { 
+            font-size: 26px; 
+            text-transform: uppercase; 
+            line-height: 0.95;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            display: -webkit-box;
+            -webkit-line-clamp: 2; 
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .record { font-size: 14px; color: #bbb; margin: 0 15px; background: rgba(40, 40, 40, 0.6); padding: 2px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); font-family: 'Consolas', monospace; flex-shrink: 0; }
+        
+        .score-wrap { display: flex; flex-direction: column; align-items: center; width: 140px; flex-shrink: 0; }
+        .score-box { font-size: 38px; width: 80px; height: 50px; display: flex; align-items: center; justify-content: center; background: #1a1a1a; }
+        #p1_score_wrap { border-bottom: 5px solid #0072ff; }
+        #p2_score_wrap { border-bottom: 5px solid #e3350d; }
+        
+        .prize-track { display: flex; gap: 4px; margin-top: 8px; height: 16px; }
+        .pokeball { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(to bottom, #e3350d 50%, white 50%); border: 1px solid black; position: relative; transition: 0.3s; }
+        .pokeball::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: white; border: 1px solid black; border-radius: 50%; transform: translate(-50%, -50%); }
+        .pokeball.taken { opacity: 0.15; filter: grayscale(1); }
+        .pokeball.penalty { background: #ff0000 !important; box-shadow: 0 0 10px #ff0000; border-color: #ffffff; }
+        .pokeball.penalty::after { display: none; }
+
+        /* Highly Pronounced Metallic Gradient Divider */
+        .divider { 
+            width: 180px; 
+            text-align: center; 
+            font-size: 18px; 
+            color: #ffcb05; 
+            letter-spacing: 0.5px; 
+            text-transform: uppercase; 
+            flex-shrink: 0;
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            height: 100%; 
+            line-height: 1.1;
+            padding: 0 10px;
+            overflow: hidden;
+            
+            /* High-contrast Brushed Metal Gradient */
+            background: linear-gradient(180deg, 
+                rgba(0,0,0,1) 0%, 
+                rgba(35,35,35,1) 40%, 
+                rgba(50,50,50,1) 50%, 
+                rgba(35,35,35,1) 60%, 
+                rgba(0,0,0,1) 100%);
+            
+            /* Framing Borders and 3D Accent Effects */
+            border-left: 2px solid rgba(255, 203, 5, 0.4);
+            border-right: 2px solid rgba(255, 203, 5, 0.4);
+            
+            /* Inset: subtle gold inner glow */
+            /* Box-shadow: Deep 3D extrusion/drop shadow */
+            box-shadow: 
+                inset 0 0 15px rgba(255, 203, 5, 0.08),
+                0 4px 6px -1px rgba(0,0,0,0.8),
+                0 2px 4px -1px rgba(0,0,0,0.6);
+        }
+        
+        #round_info { 
+            width: 100%; 
+            /* Text-shadow: high contrast dark pop against metal */
+            text-shadow: 0 2px 5px rgba(0,0,0,1);
+        }
+    </style>
+</head>
+<body>
+<div id="scoreboard-container">
+    <div class="player-block p1">
+        <div class="name-container">
+            <div class="name" id="p1_name">PLAYER 1</div>
+        </div>
+        <div class="record" id="p1_rec">0-0-0</div>
+    </div>
+
+    <div class="score-wrap">
+        <div class="score-box" id="p1_score_wrap"><span id="p1_score">0</span></div>
+        <div class="prize-track" id="p1_ball_container"></div>
+    </div>
+
+    <div class="divider">
+        <div id="round_info">STANDARD</div>
+    </div>
+
+    <div class="score-wrap">
+        <div class="score-box" id="p2_score_wrap"><span id="p2_score">0</span></div>
+        <div class="prize-track" id="p2_ball_container"></div>
+    </div>
+
+    <div class="player-block p2">
+        <div class="record" id="p2_rec">0-0-0</div>
+        <div class="name-container">
+            <div class="name" id="p2_name">PLAYER 2</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let lastTs = 0;
+
+    function scaleAndWrapText(element, maxFontSize, minFontSize) {
+        const parent = element.parentElement;
+        let fontSize = maxFontSize;
+        element.style.fontSize = fontSize + 'px';
+
+        while ((element.scrollHeight > parent.offsetHeight || element.scrollWidth > parent.offsetWidth) && fontSize > minFontSize) {
+            fontSize--;
+            element.style.fontSize = fontSize + 'px';
+        }
+    }
+
+    function createBalls(id) { 
+        const c = document.getElementById(id); c.innerHTML = '';
+        for(let i=0; i<6; i++) { let b = document.createElement('div'); b.className = 'pokeball'; c.appendChild(b); }
+    }
+
+    function updateTrack(id, prizes, pen, isP1) {
+        const balls = Array.from(document.getElementById(id).children);
+        balls.forEach((b, i) => {
+            b.className = 'pokeball';
+            if (isP1) {
+                if (i < (6 - prizes)) b.classList.add('taken');
+                if (i >= (6 - pen)) { b.classList.add('penalty'); b.classList.remove('taken'); }
+            } else {
+                if (i >= prizes) b.classList.add('taken');
+                if (i < pen) { b.classList.add('penalty'); b.classList.remove('taken'); }
+            }
+        });
+    }
+
+    function update() {
+        const live = JSON.parse(localStorage.getItem('tcg_live_data'));
+        const config = JSON.parse(localStorage.getItem('tcg_global_config'));
+        
+        if (!live || live.ts === lastTs) return;
+
+        if (config) {
+            document.getElementById('p1_score_wrap').style.borderBottomColor = config.p1_color;
+            document.getElementById('p2_score_wrap').style.borderBottomColor = config.p2_color;
+        }
+
+        const p1Name = document.getElementById('p1_name');
+        const p2Name = document.getElementById('p2_name');
+        const roundInfo = document.getElementById('round_info');
+        
+        p1Name.textContent = live.p1.name;
+        p2Name.textContent = live.p2.name;
+        roundInfo.textContent = live.round;
+        
+        scaleAndWrapText(p1Name, 26, 12);
+        scaleAndWrapText(p2Name, 26, 12);
+        scaleAndWrapText(roundInfo, 18, 10);
+
+        document.getElementById('p1_score').textContent = live.p1.score;
+        document.getElementById('p1_rec').textContent = live.p1.rec || "0-0-0";
+        document.getElementById('p2_score').textContent = live.p2.score;
+        document.getElementById('p2_rec').textContent = live.p2.rec || "0-0-0";
+
+        updateTrack('p1_ball_container', live.p1.prizes, live.p1.pen, true);
+        updateTrack('p2_ball_container', live.p2.prizes, live.p2.pen, false);
+
+        lastTs = live.ts;
+    }
+
+    createBalls('p1_ball_container'); 
+    createBalls('p2_ball_container');
+    setInterval(update, 500);
+</script>
+</body>
+</html>
