@@ -1,4 +1,4 @@
-🎴 TCG Stream Suite v5.0
+🎴 TCG Stream Suite
 
 A professional-grade, browser-based overlay system for TCG live streams. This suite handles score tracking, prize counts, penalty marking, and real-time card lookups with auto-scaling and word-wrap capabilities.
 📁 File Structure
