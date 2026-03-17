@@ -36,7 +36,10 @@ Add the following as Browser Sources in OBS:
 
         URL: Local File -> card-viewer.html
 
+        URL Player append: added ?player=p1 to the end of URL for player 1, ?player=p2 for player 2
+
         Width: 1920 | Height: 1080 (Set to full canvas size).
+        
 
 3. Operation
 
