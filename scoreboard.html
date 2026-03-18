@@ -128,42 +128,28 @@
 </div>
 
 <script>
-    let lastTs = 0;
+let lastTs = 0;
 
-    async function updateScoreboard() {
-        try {
-            // Fetch the physical file with a cache-buster
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            const data = await res.json();
+async function sync() {
+    try {
+        const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+        const data = await res.json();
 
-            // Only update DOM if the data has actually changed
-            if (data.ts !== lastTs) {
-                lastTs = data.ts;
-
-                // Update Names & Records
-                document.getElementById('p1_name').textContent = data.p1.name;
-                document.getElementById('p1_rec').textContent = data.p1.rec;
-                document.getElementById('p2_name').textContent = data.p2.name;
-                document.getElementById('p2_rec').textContent = data.p2.rec;
-
-                // Update Scores & Prizes
-                document.getElementById('p1_score').textContent = data.p1.score;
-                document.getElementById('p2_score').textContent = data.p2.score;
-                
-                // Update Dynamic Branding Colors
-                document.documentElement.style.setProperty('--p1-accent', data.p1_color);
-                document.documentElement.style.setProperty('--p2-accent', data.p2_color);
-                
-                // Update Round Label
-                document.getElementById('round_display').textContent = data.round;
-            }
-        } catch (e) {
-            console.log("Waiting for stream_data.json to be created...");
+        if (data.ts !== lastTs) {
+            lastTs = data.ts;
+            // Update UI
+            document.getElementById('p1_name').textContent = data.p1.name;
+            document.getElementById('p2_name').textContent = data.p2.name;
+            document.getElementById('p1_score').textContent = data.p1.score;
+            document.getElementById('p2_score').textContent = data.p2.score;
+            
+            // Update Colors from Settings
+            document.documentElement.style.setProperty('--p1-color', data.p1_color);
+            document.documentElement.style.setProperty('--p2-color', data.p2_color);
         }
-    }
-
-    // Poll every 500ms for a balance of speed and CPU efficiency
-    setInterval(updateScoreboard, 500);
+    } catch (e) {}
+}
+setInterval(sync, 500);
 </script>
 </body>
 </html>
