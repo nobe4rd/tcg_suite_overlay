@@ -114,146 +114,61 @@
     <div id="debugLog">System Initialized.</div>
 </div>
 <script>
-    let currentHighUrl = "";
-
-    // Helper function to send the entire state to stream_data.json
-    async function saveToFile(data) {
-        try {
-            await fetch('/update-data', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-        } catch (e) {
-            log("Server Error: Ensure server.py is running.");
-        }
-    }
-
-    function log(m) { 
-        const l = document.getElementById('debugLog'); 
-        const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        l.innerHTML += `<div class="log-entry">[${time}] ${m}</div>`; 
-        l.scrollTop = l.scrollHeight; 
-    }
-
-    // UPDATED: Broadcast now pulls the current card state to avoid overwriting it
-    async function broadcast() {
-        // First, get the current file content so we don't wipe the card info
-        let currentData = {};
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) { currentData = {}; }
-
-        const d = {
-            ...currentData, // Keep existing card_event or other fields
-            p1: { 
-                name: document.getElementById('p1_name').value, 
-                score: document.getElementById('p1_score').value, 
-                prizes: parseInt(document.getElementById('p1_prizes').value), 
-                pen: parseInt(document.getElementById('p1_pen').value), 
-                rec: document.getElementById('p1_rec').value 
-            },
-            p2: { 
-                name: document.getElementById('p2_name').value, 
-                score: document.getElementById('p2_score').value, 
-                prizes: parseInt(document.getElementById('p2_prizes').value), 
-                pen: parseInt(document.getElementById('p2_pen').value), 
-                rec: document.getElementById('p2_rec').value 
-            },
-            round: document.getElementById('round_label').value, 
-            ts: Date.now()
-        };
-        
-        await saveToFile(d);
-        log("File Updated: Scoreboard & Records.");
-    }
-
-    async function search() {
-        const q = document.getElementById('search').value.toLowerCase();
-        // Global config can stay in localStorage as it's a "local app setting" 
-        // but if you want it shared, you could move this to a file too.
-        const config = JSON.parse(localStorage.getItem('tcg_global_config') || '{"standard_sets":[]}');
-        
-        if(!q) { log("Error: Enter a search query."); return; }
-        if(config.standard_sets.length === 0) { log("Error: No sets selected in Settings."); return; }
-        
-        document.getElementById('results').innerHTML = "<div style='grid-column:1/-1; text-align:center;'>Searching...</div>";
-        try {
-            const promises = config.standard_sets.map(id => fetch(`https://api.tcgdex.net/v2/en/sets/${id}`).then(r => r.json()));
-            const data = await Promise.all(promises);
-            let cards = [];
-            data.forEach(s => { if(s.cards) cards = cards.concat(s.cards); });
-            cards = cards.filter(c => c.name.toLowerCase().includes(q));
-            
-            document.getElementById('results').innerHTML = "";
-            cards.slice(0,50).forEach(c => {
-                const div = document.createElement('div');
-                div.className = 'card-item';
-                div.innerHTML = `<img src="${c.image}/low.png"><div>${c.name}</div>`;
-                div.onclick = () => { 
-                    currentHighUrl = `${c.image}/high.png`; 
-                    document.getElementById('prev').src = currentHighUrl; 
-                    log(`Selected: ${c.name}`); 
-                };
-                document.getElementById('results').appendChild(div);
-            });
-        } catch(e) { log("API Error."); }
-    }
-
-    // UPDATED: Push Card now injects into the master JSON
-    async function pushCard() {
-        if(!currentHighUrl) return;
-        
-        let currentData = {};
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) {}
-
-        const dur = parseInt(document.getElementById('fade_timer').value);
-        currentData.card_event = { 
-            slot: document.getElementById('slot').value, 
-            url: currentHighUrl, 
-            duration: dur, 
-            ts: Date.now() 
-        };
-
-        await saveToFile(currentData);
-        log(`Card pushed to ${document.getElementById('slot').value.toUpperCase()}`);
-    }
-
-    // UPDATED: Clear Card
-    async function clearCard() {
-        let currentData = {};
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) {}
-
-        currentData.card_event = { 
-            slot: document.getElementById('slot').value, 
-            url: "", 
-            ts: Date.now() 
-        };
-
-        await saveToFile(currentData);
-        log("Clear command sent.");
-    }
-
-    function swap() {
-        ['name', 'score', 'prizes', 'pen', 'rec'].forEach(f => {
-            const v1 = document.getElementById(`p1_${f}`); const v2 = document.getElementById(`p2_${f}`);
-            const t = v1.value; v1.value = v2.value; v2.value = t;
+// Standard helper to write to the file
+async function saveToFile(data) {
+    try {
+        await fetch('http://127.0.0.1:8000/update-data', {
+            method: 'POST',
+            body: JSON.stringify(data)
         });
-        broadcast();
-    }
+    } catch (e) { console.error("Save failed:", e); }
+}
 
-    function reset() { 
-        document.getElementById('p1_prizes').value=6; document.getElementById('p2_prizes').value=6; 
-        document.getElementById('p1_pen').value=0; document.getElementById('p2_pen').value=0;
-        broadcast(); 
-    }
+async function broadcast() {
+    let currentData = {};
+    try {
+        const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+        currentData = await res.json();
+    } catch(e) {}
+
+    const d = {
+        ...currentData,
+        p1: { 
+            name: document.getElementById('p1_name').value, 
+            score: document.getElementById('p1_score').value, 
+            prizes: parseInt(document.getElementById('p1_prizes').value), 
+            pen: parseInt(document.getElementById('p1_pen').value), 
+            rec: document.getElementById('p1_rec').value 
+        },
+        p2: { 
+            name: document.getElementById('p2_name').value, 
+            score: document.getElementById('p2_score').value, 
+            prizes: parseInt(document.getElementById('p2_prizes').value), 
+            pen: parseInt(document.getElementById('p2_pen').value), 
+            rec: document.getElementById('p2_rec').value 
+        },
+        round: document.getElementById('round_label').value, 
+        ts: Date.now()
+    };
+    await saveToFile(d);
+}
+
+async function pushCard() {
+    if(!currentHighUrl) return;
+    let currentData = {};
+    try {
+        const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+        currentData = await res.json();
+    } catch(e) {}
+
+    currentData.card_event = { 
+        slot: document.getElementById('slot').value, 
+        url: currentHighUrl, 
+        duration: parseInt(document.getElementById('fade_timer').value), 
+        ts: Date.now() 
+    };
+    await saveToFile(currentData);
+}
 </script>
 </body>
 </html>

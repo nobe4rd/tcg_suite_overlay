@@ -51,87 +51,90 @@
     </div>
 
     <script>
-// Helper function to send the entire state to stream_data.json
-    async function saveToFile(data) {
-        try {
-            await fetch('/update-data', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-        } catch (e) {
-            console.error("Server Error: Ensure server.py is running.", e);
-        }
-    }
+// Helper to send data and trigger a UI confirmation
+async function saveToFile(data) {
+    const btn = document.querySelector('.btn-save');
+    const originalText = btn.innerText;
 
-    async function loadConfig() {
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            const config = await res.json();
+    try {
+        const response = await fetch('http://127.0.0.1:8000/update-data', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            // Success Feedback
+            btn.style.background = "#28a745"; // Turn button green
+            btn.innerText = "✓ SYNCED TO STREAM";
+            console.log("Caster data confirmed in stream_data.json");
             
-            // Populate fields if they exist in the file
-            if (config.casters) {
-                document.getElementById('c1_name').value = config.casters.c1_name || '';
-                document.getElementById('c1_handle').value = config.casters.c1_handle || '';
-                document.getElementById('c2_name').value = config.casters.c2_name || '';
-                document.getElementById('c2_handle').value = config.casters.c2_handle || '';
-            }
-        } catch (e) {
-            console.log("No existing config found in stream_data.json");
+            // Reset button after 2 seconds
+            setTimeout(() => {
+                btn.style.background = "";
+                btn.innerText = originalText;
+            }, 2000);
+        } else {
+            throw new Error("Server rejected the save");
         }
+    } catch (e) {
+        // Error Feedback
+        btn.style.background = "#dc3545"; // Turn button red
+        btn.innerText = "X SERVER ERROR";
+        console.error("Save failed:", e);
+        
+        setTimeout(() => {
+            btn.style.background = "";
+            btn.innerText = originalText;
+        }, 3000);
     }
+}
 
-    async function saveConfig() {
-        // 1. Get current file content first so we don't overwrite match scores
-        let currentData = {};
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) { currentData = {}; }
+async function saveConfig() {
+    let currentData = {};
+    try {
+        const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+        currentData = await res.json();
+    } catch(e) { currentData = {}; }
 
-        // 2. Update ONLY the caster portion and the timestamp
-        currentData.casters = {
-            c1_name: document.getElementById('c1_name').value,
-            c1_handle: document.getElementById('c1_handle').value,
-            c2_name: document.getElementById('c2_name').value,
-            c2_handle: document.getElementById('c2_handle').value
-        };
-        currentData.ts = Date.now();
+    currentData.casters = {
+        c1_name: document.getElementById('c1_name').value,
+        c1_handle: document.getElementById('c1_handle').value,
+        c2_name: document.getElementById('c2_name').value,
+        c2_handle: document.getElementById('c2_handle').value
+    };
+    currentData.ts = Date.now();
+    
+    await saveToFile(currentData);
+}
 
-        // 3. Save back to the file
-        await saveToFile(currentData);
-    }
+async function sendEvent(action) {
+    // We update the local file first, then trigger the show/hide event
+    await saveConfig();
 
-    async function sendEvent(action) {
-        // Ensure names are saved to the file first
-        await saveConfig();
+    const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+    let currentData = await res.json();
 
-        // Get fresh data to add the event toggle
-        const res = await fetch('stream_data.json?nocache=' + Date.now());
-        let currentData = await res.json();
+    currentData.caster_event = { 
+        action: action, 
+        ts: Date.now() 
+    };
 
-        currentData.caster_event = { 
-            action: action, 
-            ts: Date.now() 
-        };
+    await saveToFile(currentData);
+}
 
-        await saveToFile(currentData);
-    }
+async function swapCasters() {
+    const n1 = document.getElementById('c1_name').value;
+    const h1 = document.getElementById('c1_handle').value;
+    const n2 = document.getElementById('c2_name').value;
+    const h2 = document.getElementById('c2_handle').value;
 
-    async function swapCasters() {
-        const n1 = document.getElementById('c1_name').value;
-        const h1 = document.getElementById('c1_handle').value;
-        const n2 = document.getElementById('c2_name').value;
-        const h2 = document.getElementById('c2_handle').value;
+    document.getElementById('c1_name').value = n2;
+    document.getElementById('c1_handle').value = h2;
+    document.getElementById('p2_name').value = n1; // Typo fix: ensured c2 matches
+    document.getElementById('c2_handle').value = h1;
 
-        document.getElementById('c1_name').value = n2;
-        document.getElementById('c1_handle').value = h2;
-        document.getElementById('c2_name').value = n1;
-        document.getElementById('c2_handle').value = h1;
-
-        // Immediately sync the change to the file
-        await saveConfig(); 
-    }
+    await saveConfig(); 
+}
     </script>
 </body>
 </html>

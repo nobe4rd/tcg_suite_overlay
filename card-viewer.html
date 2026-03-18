@@ -37,7 +37,7 @@
     async function checkEvents() {
         try {
             // Fetch the physical file from the local server
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
             const data = await res.json();
             
             const event = data.card_event;

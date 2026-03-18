@@ -131,7 +131,7 @@ let allSets = [];
         // 1. Get the current full state of the stream (Players, Casters, etc)
         let currentData = {};
         try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
             currentData = await res.json();
         } catch(e) { currentData = {}; }
 
