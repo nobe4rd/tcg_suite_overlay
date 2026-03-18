@@ -1,36 +1,163 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <title>TCG Settings - Format Manager</title>
     <style>
-        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 20px; }
-        .card { background: var(--panel); padding: 20px; border-radius: 12px; border: 1px solid #333; max-width: 650px; margin: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        h2 { color: var(--accent); margin-top: 0; font-size: 1.1em; text-transform: uppercase; letter-spacing: 1px; }
-        
-        .color-row { display: flex; gap: 20px; margin-bottom: 20px; padding: 15px; background: #111; border-radius: 8px; border: 1px solid #333; }
-        input[type="color"] { border: none; width: 45px; height: 45px; cursor: pointer; background: none; }
-        
-        #setSearch { width: 100%; padding: 12px; background: #000; border: 1px solid #444; color: white; border-radius: 6px; margin-bottom: 10px; box-sizing: border-box; font-size: 1em; }
-        #setList { max-height: 350px; overflow-y: auto; background: #111; padding: 5px; border-radius: 6px; border: 1px solid #444; }
-        
-        .set-item { display: flex; align-items: center; padding: 8px; border-bottom: 1px solid #222; font-size: 0.9em; cursor: pointer; transition: 0.1s; }
-        .set-item:hover { background: #1d1d1d; }
-        .set-item input { margin-right: 15px; transform: scale(1.2); cursor: pointer; }
-        
-        /* The new ID Tag */
-        .set-id { background: #333; color: #aaa; font-family: monospace; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-right: 12px; min-width: 50px; text-align: center; font-size: 0.85em; text-transform: uppercase; }
-        .set-item[data-std="true"] .set-id { background: #443a10; color: var(--accent); border: 1px solid var(--accent); }
+        :root {
+            --accent: #ffcb05;
+            --bg: #1a1a1a;
+            --panel: #252525;
+        }
 
-        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
-        button { cursor: pointer; padding: 12px; border: none; border-radius: 6px; font-weight: bold; transition: 0.2s; font-size: 0.9em; }
-        .btn-std { background: var(--accent); color: #000; }
-        .btn-save { background: #28a745; color: white; grid-column: span 2; font-size: 1.1em; margin-top: 10px; box-shadow: 0 4px 0 #1e7e34; }
-        .btn-save:active { transform: translateY(2px); box-shadow: none; }
-        button:hover { filter: brightness(1.2); }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: white;
+            padding: 20px;
+        }
+
+        .card {
+            background: var(--panel);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            max-width: 650px;
+            margin: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        h2 {
+            color: var(--accent);
+            margin-top: 0;
+            font-size: 1.1em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .color-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #111;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        input[type="color"] {
+            border: none;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            background: none;
+        }
+
+        #setSearch {
+            width: 100%;
+            padding: 12px;
+            background: #000;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+
+        #setList {
+            max-height: 350px;
+            overflow-y: auto;
+            background: #111;
+            padding: 5px;
+            border-radius: 6px;
+            border: 1px solid #444;
+        }
+
+        .set-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #222;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .set-item:hover {
+            background: #1d1d1d;
+        }
+
+        .set-item input {
+            margin-right: 15px;
+            transform: scale(1.2);
+            cursor: pointer;
+        }
+
+        /* The new ID Tag */
+        .set-id {
+            background: #333;
+            color: #aaa;
+            font-family: monospace;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-right: 12px;
+            min-width: 50px;
+            text-align: center;
+            font-size: 0.85em;
+            text-transform: uppercase;
+        }
+
+        .set-item[data-std="true"] .set-id {
+            background: #443a10;
+            color: var(--accent);
+            border: 1px solid var(--accent);
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            transition: 0.2s;
+            font-size: 0.9em;
+        }
+
+        .btn-std {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .btn-save {
+            background: #28a745;
+            color: white;
+            grid-column: span 2;
+            font-size: 1.1em;
+            margin-top: 10px;
+            box-shadow: 0 4px 0 #1e7e34;
+        }
+
+        .btn-save:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        button:hover {
+            filter: brightness(1.2);
+        }
     </style>
 </head>
+
 <body onload="init()">
     <div class="card">
         <h2>Stream Branding</h2>
@@ -51,105 +178,112 @@
     </div>
 
     <script>
-let allSets = [];
+        let allSets = [];
 
-    // Helper to send data to the server
-    async function saveToFile(data) {
-        try {
-            await fetch('/update-data', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
+        async function saveToFile(data) {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/update-data', {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                return response.ok;
+            } catch (e) {
+                console.error("Server Error:", e);
+                return false;
+            }
+        }
+
+        async function init() {
+            let config = {};
+            try {
+                const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+                config = await res.json();
+
+                document.getElementById('p1_color').value = config.p1_color || '#0072ff';
+                document.getElementById('p2_color').value = config.p2_color || '#e3350d';
+            } catch (e) { }
+
+            try {
+                // Fetching sets from TCGdex
+                const resp = await fetch('https://api.tcgdex.net/v2/en/sets');
+                const data = await resp.json();
+
+                // Filter out Japanese sets and empty names
+                allSets = data.filter(s => !s.id.includes('-jp') && s.name !== "")
+                    .map(s => ({
+                        ...s,
+                        // Auto-flag Scarlet & Violet (sv) and Special sets (me = 151)
+                        isStd: s.id.toLowerCase().startsWith('sv') || s.id.toLowerCase().startsWith('me')
+                    }));
+
+                allSets.sort((a, b) => b.id.localeCompare(a.id));
+                render(config.standard_sets || []);
+            } catch (e) {
+                document.getElementById('setList').innerText = "Failed to load API.";
+            }
+        }
+
+        function render(saved) {
+            const list = document.getElementById('setList');
+            list.innerHTML = allSets.map(s => `
+        <label class="set-item" data-search="${s.id.toLowerCase()} ${s.name.toLowerCase()}" data-std="${s.isStd}">
+            <input type="checkbox" value="${s.id}" class="set-cb" ${saved.includes(s.id) ? 'checked' : ''}>
+            <span class="set-id">${s.id}</span>
+            <span>${s.name}</span>
+        </label>`).join('');
+        }
+
+        function filterSets() {
+            const q = document.getElementById('setSearch').value.toLowerCase();
+            document.querySelectorAll('.set-item').forEach(el => {
+                el.style.display = el.dataset.search.includes(q) ? 'flex' : 'none';
             });
-        } catch (e) {
-            console.error("Server Error: Ensure server.py is running.", e);
-        }
-    }
-
-    async function init() {
-        // 1. Try to load existing config from the JSON file
-        let config = {};
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            config = await res.json();
-            
-            document.getElementById('p1_color').value = config.p1_color || '#0072ff';
-            document.getElementById('p2_color').value = config.p2_color || '#e3350d';
-        } catch (e) {
-            console.log("No existing stream_data.json found. Using defaults.");
         }
 
-        // 2. Load API data for the list
-        try {
-            const resp = await fetch('https://api.tcgdex.net/v2/en/sets');
-            const data = await resp.json();
-            
-            allSets = data.filter(s => !s.id.includes('-jp') && !s.id.startsWith('p-') && s.name !== "")
-                .map(s => ({
-                    ...s,
-                    isStd: s.id.toLowerCase().startsWith('sv') || s.id.toLowerCase().startsWith('me')
-                }));
-
-            allSets.sort((a,b) => b.id.localeCompare(a.id));
-            
-            // Render the list using the sets saved in the JSON file
-            render(config.standard_sets || []);
-        } catch (e) { 
-            document.getElementById('setList').innerText = "Failed to load API."; 
+        function autoSelect() {
+            document.querySelectorAll('.set-cb').forEach(cb => {
+                const id = cb.value.toLowerCase();
+                // Standard Rotation (SV1-Current + ME1)
+                cb.checked = id.startsWith('sv') || id.startsWith('me');
+            });
         }
-    }
 
-    function render(saved) {
-        const list = document.getElementById('setList');
-        list.innerHTML = allSets.map(s => `
-            <label class="set-item" data-search="${s.id.toLowerCase()} ${s.name.toLowerCase()}" data-std="${s.isStd}">
-                <input type="checkbox" value="${s.id}" class="set-cb" ${saved.includes(s.id) ? 'checked' : ''}>
-                <span class="set-id">${s.id}</span>
-                <span>${s.name}</span>
-            </label>`).join('');
-    }
+        function clearAll() {
+            document.querySelectorAll('.set-cb').forEach(c => c.checked = false);
+        }
 
-    function filterSets() {
-        const q = document.getElementById('setSearch').value.toLowerCase();
-        document.querySelectorAll('.set-item').forEach(el => {
-            el.style.display = el.dataset.search.includes(q) ? 'flex' : 'none';
-        });
-    }
+        async function save() {
+            const btn = document.querySelector('.btn-save');
+            const originalText = btn.innerText;
 
-    function autoSelect() {
-        document.querySelectorAll('.set-cb').forEach(cb => {
-            const id = cb.value.toLowerCase();
-            cb.checked = id.startsWith('sv') || id.startsWith('me');
-        });
-    }
+            let currentData = {};
+            try {
+                const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+                currentData = await res.json();
+            } catch (e) { }
 
-    function clearAll() { 
-        document.querySelectorAll('.set-cb').forEach(c => c.checked = false); 
-    }
+            const checkedSets = Array.from(document.querySelectorAll('.set-cb:checked')).map(c => c.value);
 
-    async function save() {
-        // 1. Get the current full state of the stream (Players, Casters, etc)
-        let currentData = {};
-        try {
-            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) { currentData = {}; }
+            const updatedData = {
+                ...currentData,
+                p1_color: document.getElementById('p1_color').value,
+                p2_color: document.getElementById('p2_color').value,
+                standard_sets: checkedSets,
+                ts: Date.now()
+            };
 
-        // 2. Merge the new settings
-        const checkedSets = Array.from(document.querySelectorAll('.set-cb:checked')).map(c => c.value);
-        
-        const updatedData = {
-            ...currentData,
-            p1_color: document.getElementById('p1_color').value,
-            p2_color: document.getElementById('p2_color').value,
-            standard_sets: checkedSets,
-            ts: Date.now() // Trigger an update for all overlays
-        };
+            const success = await saveToFile(updatedData);
 
-        // 3. Write back to the file
-        await saveToFile(updatedData);
-        alert("Settings synced to stream_data.json!");
-    }
+            if (success) {
+                btn.innerText = "✓ SYNCED!";
+                btn.style.background = "#1e7e34";
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.background = "";
+                }, 2000);
+            }
+        }
     </script>
 </body>
+
 </html>
