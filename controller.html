@@ -4,67 +4,66 @@
     <meta charset="UTF-8">
     <title>TCG Match Controller</title>
     <style>
-        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 20px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1000px; margin: auto; }
-        .card { background: var(--panel); padding: 20px; border-radius: 8px; border: 1px solid #333; }
-        h2 { color: var(--accent); margin-top: 0; font-size: 14px; text-transform: uppercase; border-bottom: 1px solid #444; padding-bottom: 10px; }
-        input { width: 100%; padding: 10px; background: #000; color: white; border: 1px solid #444; border-radius: 4px; box-sizing: border-box; margin-bottom: 10px; }
-        .btn-update { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
-        
-        #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 15px; }
-        .card-item { background: #222; border: 1px solid #444; border-radius: 6px; padding: 8px; text-align: center; }
-        .card-item img { width: 100%; border-radius: 4px; margin-bottom: 8px; }
-        .push-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-        .btn-p1 { background: #0072ff; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px; font-size: 10px; }
-        .btn-p2 { background: #e3350d; color: white; border: none; padding: 5px; cursor: pointer; border-radius: 3px; font-size: 10px; }
+        body { font-family: sans-serif; background: #1a1a1a; color: white; padding: 20px; }
+        .card { background: #252525; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #333; }
+        input { width: 100%; padding: 10px; margin: 10px 0; background: #000; color: #fff; border: 1px solid #444; box-sizing: border-box; }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .result-item { background: #111; padding: 10px; text-align: center; border-radius: 5px; }
+        .result-item img { width: 100%; border-radius: 5px; }
+        .btn-p1 { background: #0072ff; color: white; border: none; padding: 8px; cursor: pointer; width: 48%; }
+        .btn-p2 { background: #e3350d; color: white; border: none; padding: 8px; cursor: pointer; width: 48%; }
+        button:hover { opacity: 0.8; }
     </style>
 </head>
 <body>
-    <div class="grid">
-        <div class="card">
-            <h2>Player 1 (Left)</h2>
-            <input type="text" id="p1_name" placeholder="Name">
-            <input type="number" id="p1_score" value="0">
-            <button class="btn-p1" style="width:100%; height:30px;" onclick="clearSlot('p1')">HIDE LEFT CARD</button>
-        </div>
-        <div class="card">
-            <h2>Player 2 (Right)</h2>
-            <input type="text" id="p2_name" placeholder="Name">
-            <input type="number" id="p2_score" value="0">
-            <button class="btn-p2" style="width:100%; height:30px;" onclick="clearSlot('p2')">HIDE RIGHT CARD</button>
-        </div>
+
+    <div class="card">
+        <h2>Manual Controls</h2>
+        <button class="btn-p1" onclick="clearSlot('p1')">Hide P1 Card</button>
+        <button class="btn-p2" onclick="clearSlot('p2')">Hide P2 Card</button>
     </div>
 
-    <div class="card" style="max-width:1000px; margin: 20px auto;">
+    <div class="card">
         <h2>Card Search</h2>
-        <input type="text" id="query" placeholder="Search name and hit Enter..." onkeyup="if(event.key==='Enter')search()">
-        <div id="results"></div>
+        <input type="text" id="search-in" placeholder="Type card name and press Enter..." onkeyup="if(event.key==='Enter')search()">
+        <div id="results" class="results-grid"></div>
     </div>
 
     <script>
         async function search() {
-            const q = document.getElementById('query').value;
-            const res = await fetch(`https://api.tcgdex.net/v2/en/cards?name=${q}`);
-            const cards = await res.json();
-            document.getElementById('results').innerHTML = cards.slice(0,8).map(c => `
-                <div class="card-item">
-                    <img src="${c.image}/low.webp">
-                    <div class="push-btns">
-                        <button class="btn-p1" onclick="pushCard('${c.image}/high.webp', 'p1')">PUSH P1</button>
-                        <button class="btn-p2" onclick="pushCard('${c.image}/high.webp', 'p2')">PUSH P2</button>
+            const query = document.getElementById('search-in').value;
+            const response = await fetch(`https://api.tcgdex.net/v2/en/cards?name=${query}`);
+            const data = await response.json();
+            
+            const results = document.getElementById('results');
+            results.innerHTML = data.slice(0, 10).map(card => `
+                <div class="result-item">
+                    <img src="${card.image}/low.webp">
+                    <div style="margin-top:10px; display:flex; justify-content:space-between;">
+                        <button class="btn-p1" onclick="pushCard('${card.image}/high.webp', 'p1')">P1</button>
+                        <button class="btn-p2" onclick="pushCard('${card.image}/high.webp', 'p2')">P2</button>
                     </div>
                 </div>
             `).join('');
         }
 
         function pushCard(url, slot) {
-            const event = { url: url, slot: slot, duration: 15000, ts: Date.now() };
+            const event = {
+                slot: slot,
+                url: url,
+                duration: 15000, // 15 seconds
+                ts: Date.now()   // Cache buster
+            };
             localStorage.setItem('tcg_card_event', JSON.stringify(event));
         }
 
         function clearSlot(slot) {
-            localStorage.setItem('tcg_card_event', JSON.stringify({ action: 'hide', slot: slot, ts: Date.now() }));
+            const event = {
+                slot: slot,
+                url: '',
+                ts: Date.now()
+            };
+            localStorage.setItem('tcg_card_event', JSON.stringify(event));
         }
     </script>
 </body>
