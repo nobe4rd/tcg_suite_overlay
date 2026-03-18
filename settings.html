@@ -51,68 +51,105 @@
     </div>
 
     <script>
-        let allSets = [];
+let allSets = [];
 
-        async function init() {
-            const config = JSON.parse(localStorage.getItem('tcg_global_config') || '{}');
+    // Helper to send data to the server
+    async function saveToFile(data) {
+        try {
+            await fetch('/update-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (e) {
+            console.error("Server Error: Ensure server.py is running.", e);
+        }
+    }
+
+    async function init() {
+        // 1. Try to load existing config from the JSON file
+        let config = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            config = await res.json();
+            
             document.getElementById('p1_color').value = config.p1_color || '#0072ff';
             document.getElementById('p2_color').value = config.p2_color || '#e3350d';
-
-            try {
-                const resp = await fetch('https://api.tcgdex.net/v2/en/sets');
-                const data = await resp.json();
-                
-                // Clean and tag sets
-                allSets = data.filter(s => !s.id.includes('-jp') && !s.id.startsWith('p-') && s.name !== "")
-                    .map(s => ({
-                        ...s,
-                        isStd: s.id.toLowerCase().startsWith('sv') || s.id.toLowerCase().startsWith('me')
-                    }));
-
-                // Sort by ID descending (Newest first)
-                allSets.sort((a,b) => b.id.localeCompare(a.id));
-                
-                render(config.standard_sets || []);
-            } catch (e) { document.getElementById('setList').innerText = "Failed to load API."; }
+        } catch (e) {
+            console.log("No existing stream_data.json found. Using defaults.");
         }
 
-        function render(saved) {
-            document.getElementById('setList').innerHTML = allSets.map(s => `
-                <label class="set-item" data-search="${s.id.toLowerCase()} ${s.name.toLowerCase()}" data-std="${s.isStd}">
-                    <input type="checkbox" value="${s.id}" class="set-cb" ${saved.includes(s.id) ? 'checked' : ''}>
-                    <span class="set-id">${s.id}</span>
-                    <span>${s.name}</span>
-                </label>`).join('');
-        }
+        // 2. Load API data for the list
+        try {
+            const resp = await fetch('https://api.tcgdex.net/v2/en/sets');
+            const data = await resp.json();
+            
+            allSets = data.filter(s => !s.id.includes('-jp') && !s.id.startsWith('p-') && s.name !== "")
+                .map(s => ({
+                    ...s,
+                    isStd: s.id.toLowerCase().startsWith('sv') || s.id.toLowerCase().startsWith('me')
+                }));
 
-        function filterSets() {
-            const q = document.getElementById('setSearch').value.toLowerCase();
-            document.querySelectorAll('.set-item').forEach(el => {
-                el.style.display = el.dataset.search.includes(q) ? 'flex' : 'none';
-            });
+            allSets.sort((a,b) => b.id.localeCompare(a.id));
+            
+            // Render the list using the sets saved in the JSON file
+            render(config.standard_sets || []);
+        } catch (e) { 
+            document.getElementById('setList').innerText = "Failed to load API."; 
         }
+    }
 
-        function autoSelect() {
-            document.querySelectorAll('.set-cb').forEach(cb => {
-                const id = cb.value.toLowerCase();
-                cb.checked = id.startsWith('sv') || id.startsWith('me');
-            });
-        }
+    function render(saved) {
+        const list = document.getElementById('setList');
+        list.innerHTML = allSets.map(s => `
+            <label class="set-item" data-search="${s.id.toLowerCase()} ${s.name.toLowerCase()}" data-std="${s.isStd}">
+                <input type="checkbox" value="${s.id}" class="set-cb" ${saved.includes(s.id) ? 'checked' : ''}>
+                <span class="set-id">${s.id}</span>
+                <span>${s.name}</span>
+            </label>`).join('');
+    }
 
-        function clearAll() { 
-            document.querySelectorAll('.set-cb').forEach(c => c.checked = false); 
-        }
+    function filterSets() {
+        const q = document.getElementById('setSearch').value.toLowerCase();
+        document.querySelectorAll('.set-item').forEach(el => {
+            el.style.display = el.dataset.search.includes(q) ? 'flex' : 'none';
+        });
+    }
 
-        function save() {
-            const checked = Array.from(document.querySelectorAll('.set-cb:checked')).map(c => c.value);
-            localStorage.setItem('tcg_global_config', JSON.stringify({
-                p1_color: document.getElementById('p1_color').value,
-                p2_color: document.getElementById('p2_color').value,
-                standard_sets: checked,
-                ts: Date.now()
-            }));
-            alert("Settings synchronized successfully!");
-        }
+    function autoSelect() {
+        document.querySelectorAll('.set-cb').forEach(cb => {
+            const id = cb.value.toLowerCase();
+            cb.checked = id.startsWith('sv') || id.startsWith('me');
+        });
+    }
+
+    function clearAll() { 
+        document.querySelectorAll('.set-cb').forEach(c => c.checked = false); 
+    }
+
+    async function save() {
+        // 1. Get the current full state of the stream (Players, Casters, etc)
+        let currentData = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            currentData = await res.json();
+        } catch(e) { currentData = {}; }
+
+        // 2. Merge the new settings
+        const checkedSets = Array.from(document.querySelectorAll('.set-cb:checked')).map(c => c.value);
+        
+        const updatedData = {
+            ...currentData,
+            p1_color: document.getElementById('p1_color').value,
+            p2_color: document.getElementById('p2_color').value,
+            standard_sets: checkedSets,
+            ts: Date.now() // Trigger an update for all overlays
+        };
+
+        // 3. Write back to the file
+        await saveToFile(updatedData);
+        alert("Settings synced to stream_data.json!");
+    }
     </script>
 </body>
 </html>

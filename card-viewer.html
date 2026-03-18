@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>TCG Card Viewer Overlay</title>
     <style>
+        /* Your original styles - unchanged */
         body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
         #wrapper { display: flex; justify-content: space-between; width: 100vw; height: 100vh; padding: 40px; box-sizing: border-box; align-items: center; }
         
@@ -19,7 +20,6 @@
         .card-slot.active { opacity: 1; transform: translateY(0); }
         .card-slot img { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; }
 
-        /* Optional: "Leaving" animation */
         .card-slot.fading { opacity: 0; transform: scale(0.9); transition: all 0.8s ease-in; }
     </style>
 </head>
@@ -31,27 +31,32 @@
 </div>
 
 <script>
-    let lastTs = 0;
+    let lastCardTs = 0;
     let timers = { p1: null, p2: null };
 
-    function checkEvents() {
-        const eventData = localStorage.getItem('tcg_card_event');
-        if (!eventData) return;
-        
-        const event = JSON.parse(eventData);
-        if (event.ts === lastTs) return;
-        lastTs = event.ts;
+    async function checkEvents() {
+        try {
+            // Fetch the physical file from the local server
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const data = await res.json();
+            
+            const event = data.card_event;
+            if (!event || event.ts === lastCardTs) return;
+            lastCardTs = event.ts;
 
-        const slotId = event.slot; // 'p1' or 'p2'
-        const target = document.getElementById(`slot-${slotId}`);
+            const slotId = event.slot; // 'p1' or 'p2'
+            const target = document.getElementById(`slot-${slotId}`);
 
-        // Clear any existing timer for this slot
-        if (timers[slotId]) clearTimeout(timers[slotId]);
+            // Clear any existing timer for this specific slot
+            if (timers[slotId]) clearTimeout(timers[slotId]);
 
-        if (!event.url) {
-            hideSlot(slotId);
-        } else {
-            showSlot(slotId, event.url, event.duration);
+            if (!event.url || event.url === "") {
+                hideSlot(slotId);
+            } else {
+                showSlot(slotId, event.url, event.duration);
+            }
+        } catch (e) {
+            // File might not exist yet, ignore error
         }
     }
 
@@ -61,7 +66,7 @@
         target.classList.remove('fading');
         target.classList.add('active');
 
-        // If duration > 0, set the auto-fade
+        // If duration > 0, set the auto-fade (e.g. 15000ms)
         if (duration > 0) {
             timers[slotId] = setTimeout(() => {
                 hideSlot(slotId);
@@ -71,15 +76,18 @@
 
     function hideSlot(slotId) {
         const target = document.getElementById(`slot-${slotId}`);
+        if (!target.classList.contains('active')) return;
+
         target.classList.add('fading');
         setTimeout(() => {
             if (target.classList.contains('fading')) {
                 target.classList.remove('active', 'fading');
                 target.innerHTML = '';
             }
-        }, 800); // Wait for transition to finish
+        }, 800); // Wait for CSS transition to finish
     }
 
+    // High frequency poll to keep the stream responsive
     setInterval(checkEvents, 300);
 </script>
 </body>

@@ -130,73 +130,40 @@
 <script>
     let lastTs = 0;
 
-    function scaleAndWrapText(element, maxFontSize, minFontSize) {
-        const parent = element.parentElement;
-        let fontSize = maxFontSize;
-        element.style.fontSize = fontSize + 'px';
+    async function updateScoreboard() {
+        try {
+            // Fetch the physical file with a cache-buster
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const data = await res.json();
 
-        while ((element.scrollHeight > parent.offsetHeight || element.scrollWidth > parent.offsetWidth) && fontSize > minFontSize) {
-            fontSize--;
-            element.style.fontSize = fontSize + 'px';
-        }
-    }
+            // Only update DOM if the data has actually changed
+            if (data.ts !== lastTs) {
+                lastTs = data.ts;
 
-    function createBalls(id) { 
-        const c = document.getElementById(id); c.innerHTML = '';
-        for(let i=0; i<6; i++) { let b = document.createElement('div'); b.className = 'pokeball'; c.appendChild(b); }
-    }
+                // Update Names & Records
+                document.getElementById('p1_name').textContent = data.p1.name;
+                document.getElementById('p1_rec').textContent = data.p1.rec;
+                document.getElementById('p2_name').textContent = data.p2.name;
+                document.getElementById('p2_rec').textContent = data.p2.rec;
 
-    function updateTrack(id, prizes, pen, isP1) {
-        const balls = Array.from(document.getElementById(id).children);
-        balls.forEach((b, i) => {
-            b.className = 'pokeball';
-            if (isP1) {
-                if (i < (6 - prizes)) b.classList.add('taken');
-                if (i >= (6 - pen)) { b.classList.add('penalty'); b.classList.remove('taken'); }
-            } else {
-                if (i >= prizes) b.classList.add('taken');
-                if (i < pen) { b.classList.add('penalty'); b.classList.remove('taken'); }
+                // Update Scores & Prizes
+                document.getElementById('p1_score').textContent = data.p1.score;
+                document.getElementById('p2_score').textContent = data.p2.score;
+                
+                // Update Dynamic Branding Colors
+                document.documentElement.style.setProperty('--p1-accent', data.p1_color);
+                document.documentElement.style.setProperty('--p2-accent', data.p2_color);
+                
+                // Update Round Label
+                document.getElementById('round_display').textContent = data.round;
             }
-        });
-    }
-
-    function update() {
-        const live = JSON.parse(localStorage.getItem('tcg_live_data'));
-        const config = JSON.parse(localStorage.getItem('tcg_global_config'));
-        
-        if (!live || live.ts === lastTs) return;
-
-        if (config) {
-            document.getElementById('p1_score_wrap').style.borderBottomColor = config.p1_color;
-            document.getElementById('p2_score_wrap').style.borderBottomColor = config.p2_color;
+        } catch (e) {
+            console.log("Waiting for stream_data.json to be created...");
         }
-
-        const p1Name = document.getElementById('p1_name');
-        const p2Name = document.getElementById('p2_name');
-        const roundInfo = document.getElementById('round_info');
-        
-        p1Name.textContent = live.p1.name;
-        p2Name.textContent = live.p2.name;
-        roundInfo.textContent = live.round;
-        
-        scaleAndWrapText(p1Name, 26, 12);
-        scaleAndWrapText(p2Name, 26, 12);
-        scaleAndWrapText(roundInfo, 18, 10);
-
-        document.getElementById('p1_score').textContent = live.p1.score;
-        document.getElementById('p1_rec').textContent = live.p1.rec || "0-0-0";
-        document.getElementById('p2_score').textContent = live.p2.score;
-        document.getElementById('p2_rec').textContent = live.p2.rec || "0-0-0";
-
-        updateTrack('p1_ball_container', live.p1.prizes, live.p1.pen, true);
-        updateTrack('p2_ball_container', live.p2.prizes, live.p2.pen, false);
-
-        lastTs = live.ts;
     }
 
-    createBalls('p1_ball_container'); 
-    createBalls('p2_ball_container');
-    setInterval(update, 500);
+    // Poll every 500ms for a balance of speed and CPU efficiency
+    setInterval(updateScoreboard, 500);
 </script>
 </body>
 </html>

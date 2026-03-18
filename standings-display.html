@@ -42,28 +42,36 @@
         <div id="standings-list"></div>
     </div>
 
-    <script>
-        let lastTs = 0;
+    <div id="standings-table"></div>
 
-        function update() {
-            const data = JSON.parse(localStorage.getItem('tcg_standings') || '[]');
-            const ts = localStorage.getItem('tcg_standings_ts');
-            
-            if (ts === lastTs) return;
-            lastTs = ts;
+<script>
+    let lastStandingsTs = 0;
 
-            const list = document.getElementById('standings-list');
-            list.innerHTML = data.map((p, i) => `
-                <div class="row">
-                    <div class="rank">#${i + 1}</div>
-                    <div class="name">${p.name}</div>
-                    <div class="pts">${p.points}</div>
-                    <div class="record">${p.w}-${p.l}-${p.t}</div>
-                </div>
-            `).join('');
-        }
+    async function updateStandings() {
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const data = await res.json();
 
-        setInterval(update, 1000);
-    </script>
+            if (data.ts !== lastStandingsTs && data.standings) {
+                lastStandingsTs = data.ts;
+                
+                const container = document.getElementById('standings-table');
+                container.innerHTML = `
+                    <div class="header"><span>#</span><span>PLAYER</span><span>POINTS</span><span>W-L-T</span></div>
+                    ${data.standings.map((p, i) => `
+                        <div class="row">
+                            <span>${i + 1}</span>
+                            <span>${p.name}</span>
+                            <span>${p.points}</span>
+                            <span>${p.w}-${p.l}-${p.t}</span>
+                        </div>
+                    `).join('')}
+                `;
+            }
+        } catch (e) { }
+    }
+
+    setInterval(updateStandings, 1000); // Standings don't need to be frame-perfect
+</script>
 </body>
 </html>

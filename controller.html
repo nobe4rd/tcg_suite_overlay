@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>TCG Match Controller</title>
+    <title>TCG Match Controller</title> 
     <style>
+        /*this is the working one */
         :root { --accent: #e3350d; --bg: #0f0f0f; --panel: #181818; --green: #28a745; --yellow: #ffcb05; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #e0e0e0; display: flex; margin: 0; height: 100vh; overflow: hidden; }
         #sidebar { width: 340px; background: var(--panel); border-right: 2px solid #333; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
@@ -19,6 +20,7 @@
         #search { flex-grow: 1; font-size: 1.1em; padding: 12px; }
         #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; overflow-y: auto; flex-grow: 1; background: rgba(255,255,255,0.02); padding: 15px; border-radius: 8px; border: 1px solid #222; }
         .card-item {
+            
 			display: flex;
 			flex-direction: column;
 			width: 130px;            /* Increased slightly to account for new padding */
@@ -113,25 +115,69 @@
 </div>
 <script>
     let currentHighUrl = "";
+
+    // Helper function to send the entire state to stream_data.json
+    async function saveToFile(data) {
+        try {
+            await fetch('/update-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (e) {
+            log("Server Error: Ensure server.py is running.");
+        }
+    }
+
     function log(m) { 
         const l = document.getElementById('debugLog'); 
         const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
         l.innerHTML += `<div class="log-entry">[${time}] ${m}</div>`; 
         l.scrollTop = l.scrollHeight; 
     }
-    function broadcast() {
+
+    // UPDATED: Broadcast now pulls the current card state to avoid overwriting it
+    async function broadcast() {
+        // First, get the current file content so we don't wipe the card info
+        let currentData = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            currentData = await res.json();
+        } catch(e) { currentData = {}; }
+
         const d = {
-            p1: { name: document.getElementById('p1_name').value, score: document.getElementById('p1_score').value, prizes: parseInt(document.getElementById('p1_prizes').value), pen: parseInt(document.getElementById('p1_pen').value), rec: document.getElementById('p1_rec').value },
-            p2: { name: document.getElementById('p2_name').value, score: document.getElementById('p2_score').value, prizes: parseInt(document.getElementById('p2_prizes').value), pen: parseInt(document.getElementById('p2_pen').value), rec: document.getElementById('p2_rec').value },
-            round: document.getElementById('round_label').value, ts: Date.now()
+            ...currentData, // Keep existing card_event or other fields
+            p1: { 
+                name: document.getElementById('p1_name').value, 
+                score: document.getElementById('p1_score').value, 
+                prizes: parseInt(document.getElementById('p1_prizes').value), 
+                pen: parseInt(document.getElementById('p1_pen').value), 
+                rec: document.getElementById('p1_rec').value 
+            },
+            p2: { 
+                name: document.getElementById('p2_name').value, 
+                score: document.getElementById('p2_score').value, 
+                prizes: parseInt(document.getElementById('p2_prizes').value), 
+                pen: parseInt(document.getElementById('p2_pen').value), 
+                rec: document.getElementById('p2_rec').value 
+            },
+            round: document.getElementById('round_label').value, 
+            ts: Date.now()
         };
-        localStorage.setItem('tcg_live_data', JSON.stringify(d));
-        log("Broadcast: Updated scoreboard and records.");
+        
+        await saveToFile(d);
+        log("File Updated: Scoreboard & Records.");
     }
+
     async function search() {
         const q = document.getElementById('search').value.toLowerCase();
+        // Global config can stay in localStorage as it's a "local app setting" 
+        // but if you want it shared, you could move this to a file too.
         const config = JSON.parse(localStorage.getItem('tcg_global_config') || '{"standard_sets":[]}');
-        if(!q || config.standard_sets.length === 0) { log("Error: Check search query or Settings."); return; }
+        
+        if(!q) { log("Error: Enter a search query."); return; }
+        if(config.standard_sets.length === 0) { log("Error: No sets selected in Settings."); return; }
+        
         document.getElementById('results').innerHTML = "<div style='grid-column:1/-1; text-align:center;'>Searching...</div>";
         try {
             const promises = config.standard_sets.map(id => fetch(`https://api.tcgdex.net/v2/en/sets/${id}`).then(r => r.json()));
@@ -139,25 +185,62 @@
             let cards = [];
             data.forEach(s => { if(s.cards) cards = cards.concat(s.cards); });
             cards = cards.filter(c => c.name.toLowerCase().includes(q));
+            
             document.getElementById('results').innerHTML = "";
             cards.slice(0,50).forEach(c => {
                 const div = document.createElement('div');
                 div.className = 'card-item';
                 div.innerHTML = `<img src="${c.image}/low.png"><div>${c.name}</div>`;
-                div.onclick = () => { currentHighUrl = `${c.image}/high.png`; document.getElementById('prev').src = currentHighUrl; log(`Selected: ${c.name}`); };
+                div.onclick = () => { 
+                    currentHighUrl = `${c.image}/high.png`; 
+                    document.getElementById('prev').src = currentHighUrl; 
+                    log(`Selected: ${c.name}`); 
+                };
                 document.getElementById('results').appendChild(div);
             });
         } catch(e) { log("API Error."); }
     }
-    function pushCard() {
+
+    // UPDATED: Push Card now injects into the master JSON
+    async function pushCard() {
         if(!currentHighUrl) return;
+        
+        let currentData = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            currentData = await res.json();
+        } catch(e) {}
+
         const dur = parseInt(document.getElementById('fade_timer').value);
-        localStorage.setItem('tcg_card_event', JSON.stringify({ slot: document.getElementById('slot').value, url: currentHighUrl, duration: dur, ts: Date.now() }));
-        log("Card pushed.");
+        currentData.card_event = { 
+            slot: document.getElementById('slot').value, 
+            url: currentHighUrl, 
+            duration: dur, 
+            ts: Date.now() 
+        };
+
+        await saveToFile(currentData);
+        log(`Card pushed to ${document.getElementById('slot').value.toUpperCase()}`);
     }
-    function clearCard() {
-        localStorage.setItem('tcg_card_event', JSON.stringify({ slot: document.getElementById('slot').value, url: "", ts: Date.now() }));
+
+    // UPDATED: Clear Card
+    async function clearCard() {
+        let currentData = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            currentData = await res.json();
+        } catch(e) {}
+
+        currentData.card_event = { 
+            slot: document.getElementById('slot').value, 
+            url: "", 
+            ts: Date.now() 
+        };
+
+        await saveToFile(currentData);
+        log("Clear command sent.");
     }
+
     function swap() {
         ['name', 'score', 'prizes', 'pen', 'rec'].forEach(f => {
             const v1 = document.getElementById(`p1_${f}`); const v2 = document.getElementById(`p2_${f}`);
@@ -165,6 +248,7 @@
         });
         broadcast();
     }
+
     function reset() { 
         document.getElementById('p1_prizes').value=6; document.getElementById('p2_prizes').value=6; 
         document.getElementById('p1_pen').value=0; document.getElementById('p2_pen').value=0;

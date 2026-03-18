@@ -54,39 +54,36 @@
 </div>
 
 <script>
-    let lastEventTs = 0;
-    let lastConfigTs = 0;
+    let lastCasterTs = 0;
 
-    function sync() {
-        const config = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
-        document.getElementById('disp_c1_name').textContent = config.c1_name || 'CASTER 1';
-        document.getElementById('disp_c1_handle').textContent = config.c1_handle || '';
-        document.getElementById('disp_c2_name').textContent = config.c2_name || 'CASTER 2';
-        document.getElementById('disp_c2_handle').textContent = config.c2_handle || '';
+    async function checkCasters() {
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const data = await res.json();
+
+            // 1. Always keep names synced in the background
+            if (data.casters) {
+                document.getElementById('c1_name').textContent = data.casters.c1_name;
+                document.getElementById('c1_handle').textContent = data.casters.c1_handle;
+                document.getElementById('c2_name').textContent = data.casters.c2_name;
+                document.getElementById('c2_handle').textContent = data.casters.c2_handle;
+            }
+
+            // 2. Trigger Animations based on the event
+            if (data.caster_event && data.caster_event.ts !== lastCasterTs) {
+                lastCasterTs = data.caster_event.ts;
+                
+                const wrapper = document.getElementById('caster-wrapper');
+                if (data.caster_event.action === 'show') {
+                    wrapper.classList.add('active');
+                } else {
+                    wrapper.classList.remove('active');
+                }
+            }
+        } catch (e) { }
     }
 
-    function checkUpdates() {
-        const event = JSON.parse(localStorage.getItem('tcg_caster_event') || '{}');
-        const config = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
-
-        // Update visibility
-        if (event.ts > lastEventTs) {
-            if (event.action === 'show') document.getElementById('caster-wrapper').classList.add('active');
-            else document.getElementById('caster-wrapper').classList.remove('active');
-            lastEventTs = event.ts;
-        }
-
-        // Update names if changed in settings
-        if (config.ts > lastConfigTs) {
-            sync();
-            lastConfigTs = config.ts;
-        }
-    }
-
-    // Toggle with 'D' key for testing in browser
-    window.addEventListener('keydown', (e) => { if(e.key === 'd') document.getElementById('caster-wrapper').classList.toggle('active'); });
-
-    setInterval(checkUpdates, 500);
+    setInterval(checkCasters, 500);
 </script>
 </body>
 </html>

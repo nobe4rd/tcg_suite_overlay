@@ -29,44 +29,86 @@
     </div>
 
     <script>
-        function init() {
-            const list = document.getElementById('player-list');
-            const saved = JSON.parse(localStorage.getItem('tcg_standings') || '[]');
-            
-            for (let i = 0; i < 16; i++) {
-                const p = saved[i] || { name: `Player ${i+1}`, w: 0, l: 0, t: 0 };
-                list.innerHTML += `
-                    <div class="player-row" data-id="${i}">
-                        <div style="color:#555; font-size:12px;">${i+1}</div>
-                        <input type="text" class="name-input" value="${p.name}">
-                        <input type="number" class="w-input" value="${p.w}">
-                        <input type="number" class="l-input" value="${p.l}">
-                        <input type="number" class="t-input" value="${p.t}">
-                    </div>`;
-            }
+// Helper to send data to the server
+    async function saveToFile(data) {
+        try {
+            await fetch('/update-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } catch (e) {
+            console.error("Server Error: Ensure server.py is running.", e);
         }
+    }
 
-        function saveStandings() {
-            const players = [];
-            document.querySelectorAll('.player-row').forEach(row => {
+    async function init() {
+        const list = document.getElementById('player-list');
+        let savedStandings = [];
+
+        // 1. Load existing standings from the JSON file
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const config = await res.json();
+            savedStandings = config.standings || [];
+        } catch (e) {
+            console.log("No existing standings in stream_data.json");
+        }
+        
+        // 2. Render 16 rows
+        list.innerHTML = ""; // Clear loader
+        for (let i = 0; i < 16; i++) {
+            const p = savedStandings[i] || { name: "", w: 0, l: 0, t: 0 };
+            list.innerHTML += `
+                <div class="player-row">
+                    <div style="color:#555; font-size:12px;">${i+1}</div>
+                    <input type="text" class="name-input" value="${p.name}" placeholder="Player Name">
+                    <input type="number" class="w-input" value="${p.w}">
+                    <input type="number" class="l-input" value="${p.l}">
+                    <input type="number" class="t-input" value="${p.t}">
+                </div>`;
+        }
+    }
+
+    async function saveStandings() {
+        const players = [];
+        document.querySelectorAll('.player-row').forEach(row => {
+            const name = row.querySelector('.name-input').value.trim();
+            // Only include players that have a name entered
+            if (name !== "") {
                 const w = parseInt(row.querySelector('.w-input').value) || 0;
                 const t = parseInt(row.querySelector('.t-input').value) || 0;
                 players.push({
-                    name: row.querySelector('.name-input').value,
+                    name: name,
                     w: w,
                     l: parseInt(row.querySelector('.l-input').value) || 0,
                     t: t,
-                    points: (w * 3) + (t * 1) // Standard TCG Point Calc
+                    points: (w * 3) + (t * 1)
                 });
-            });
+            }
+        });
 
-            // Sort by points (High to Low)
-            players.sort((a, b) => b.points - a.points);
-            
-            localStorage.setItem('tcg_standings', JSON.stringify(players));
-            localStorage.setItem('tcg_standings_ts', Date.now());
-            alert("Standings updated!");
-        }
+        // Sort by points (High to Low)
+        players.sort((a, b) => b.points - a.points);
+        
+        // 1. Get current full state of the stream
+        let currentData = {};
+        try {
+            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            currentData = await res.json();
+        } catch(e) { currentData = {}; }
+
+        // 2. Merge standings into the master file
+        const updatedData = {
+            ...currentData,
+            standings: players,
+            ts: Date.now() // Signals all overlays to refresh
+        };
+
+        // 3. Save
+        await saveToFile(updatedData);
+        alert("Standings synchronized and sorted!");
+    }
     </script>
 </body>
 </html>
