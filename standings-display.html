@@ -5,65 +5,36 @@
     <title>Tournament Standings</title>
     <style>
         body { margin: 0; padding: 40px; background: transparent; font-family: 'Segoe UI', sans-serif; color: white; width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden; }
-        
-        .standings-card { 
-            width: 1000px; margin: auto; background: rgba(10, 10, 10, 0.95); 
-            border: 1px solid #444; border-radius: 8px; overflow: hidden;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
-        }
-
-        /* Gold Metallic Header */
-        .header { 
-            height: 60px; display: grid; grid-template-columns: 80px 1fr 100px 120px;
-            align-items: center; padding: 0 20px; font-size: 18px; color: #ffcb05; letter-spacing: 2px;
-            background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%);
-            border-bottom: 3px solid rgba(255, 203, 5, 0.6); text-transform: uppercase;
-        }
-
-        .row { 
-            display: grid; grid-template-columns: 80px 1fr 100px 120px;
-            align-items: center; padding: 12px 20px; border-bottom: 1px solid #222;
-            font-size: 24px; transition: 0.5s;
-        }
+        .standings-card { width: 1000px; margin: auto; background: rgba(10, 10, 10, 0.95); border: 1px solid #444; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.9); }
+        .header { height: 60px; display: grid; grid-template-columns: 80px 1fr 100px 120px; align-items: center; padding: 0 20px; font-size: 18px; color: #ffcb05; letter-spacing: 2px; background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%); border-bottom: 3px solid rgba(255, 203, 5, 0.6); text-transform: uppercase; }
+        .row { display: grid; grid-template-columns: 80px 1fr 100px 120px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #222; font-size: 24px; }
         .row:nth-child(even) { background: rgba(255,255,255,0.03); }
-        .rank { color: #ffcb05; font-weight: bold; font-family: 'Consolas', monospace; }
-        .name { text-transform: uppercase; letter-spacing: 1px; }
+        .rank { color: #ffcb05; font-weight: bold; }
         .pts { text-align: center; color: #0072ff; font-weight: bold; }
         .record { text-align: center; color: #888; font-size: 18px; font-family: 'Consolas', monospace; }
-
-        #standings-list { display: flex; flex-direction: column; }
     </style>
 </head>
-<body onload="update()">
+<body>
     <div class="standings-card">
-        <div class="header">
-            <div>Rank</div><div>Player</div><div style="text-align:center;">Pts</div><div style="text-align:center;">Record</div>
-        </div>
+        <div class="header"><div>Rank</div><div>Player</div><div style="text-align:center;">Pts</div><div style="text-align:center;">Record</div></div>
         <div id="standings-list"></div>
     </div>
-
-    <script>
-        let lastTs = 0;
-
-        function update() {
-            const data = JSON.parse(localStorage.getItem('tcg_standings') || '[]');
-            const ts = localStorage.getItem('tcg_standings_ts');
-            
-            if (ts === lastTs) return;
-            lastTs = ts;
-
-            const list = document.getElementById('standings-list');
-            list.innerHTML = data.map((p, i) => `
-                <div class="row">
-                    <div class="rank">#${i + 1}</div>
-                    <div class="name">${p.name}</div>
-                    <div class="pts">${p.points}</div>
-                    <div class="record">${p.w}-${p.l}-${p.t}</div>
-                </div>
-            `).join('');
-        }
-
-        setInterval(update, 1000);
-    </script>
+<script>
+    let lastRaw = "";
+    function sync() {
+        const raw = localStorage.getItem('tcg_standings');
+        if (!raw || raw === lastRaw) return;
+        lastRaw = raw;
+        const data = JSON.parse(raw);
+        document.getElementById('standings-list').innerHTML = data.map((p, i) => `
+            <div class="row">
+                <div class="rank">#${i + 1}</div>
+                <div class="name">${p.name}</div>
+                <div class="pts">${p.points}</div>
+                <div class="record">${p.w}-${p.l}-${p.t}</div>
+            </div>`).join('');
+    }
+    setInterval(sync, 500);
+</script>
 </body>
 </html>

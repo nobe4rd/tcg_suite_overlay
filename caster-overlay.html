@@ -5,88 +5,41 @@
     <title>Caster Overlay</title>
     <style>
         body { margin: 0; padding: 0; background: transparent; font-family: 'Segoe UI', sans-serif; color: white; font-weight: bold; overflow: hidden; width: 1920px; height: 1080px; }
-        
-        #caster-wrapper { 
-            position: absolute; bottom: 80px; left: 0; width: 100%; 
-            display: flex; justify-content: center; gap: 300px; 
-            opacity: 0; transform: translateY(40px); 
-            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
-        }
+        #caster-wrapper { position: absolute; bottom: 80px; left: 0; width: 100%; display: flex; justify-content: center; gap: 50px; opacity: 0; transform: translateY(40px); transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1); }
         #caster-wrapper.active { opacity: 1; transform: translateY(0); }
-
-        .caster-box { 
-            width: 480px; height: 110px; 
-            background: rgba(10, 10, 10, 0.98); 
-            border-radius: 4px; border: 1px solid #444; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.8);
-            display: flex; flex-direction: column; overflow: hidden;
-        }
-
-        .caster-header { 
-            height: 38px; text-align: center; font-size: 16px; color: #ffcb05; 
-            letter-spacing: 2px; text-transform: uppercase;
-            display: flex; align-items: center; justify-content: center;
-            background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%);
-            border-bottom: 2px solid rgba(255, 203, 5, 0.5);
-        }
-
+        .caster-box { width: 480px; height: 110px; background: rgba(10, 10, 10, 0.98); border-radius: 4px; border: 1px solid #444; box-shadow: 0 20px 40px rgba(0,0,0,0.8); display: flex; flex-direction: column; overflow: hidden; }
+        .caster-header { height: 38px; text-align: center; font-size: 16px; color: #ffcb05; letter-spacing: 2px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%); border-bottom: 2px solid rgba(255, 203, 5, 0.5); }
         .caster-body { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px; }
-        .name { font-size: 34px; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+        .name { font-size: 34px; text-transform: uppercase; line-height: 1; }
         .handle { font-size: 16px; color: #aaa; font-weight: normal; margin-top: 4px; }
     </style>
 </head>
-<body onload="sync()">
+<body>
 <div id="caster-wrapper">
-    <div class="caster-box">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
-            <div class="name" id="disp_c1_name">CASTER 1</div>
-            <div id="disp_c1_handle" class="handle">@HANDLE</div>
-        </div>
-    </div>
-    <div class="caster-box">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
-            <div class="name" id="disp_c2_name">CASTER 2</div>
-            <div id="disp_c2_handle" class="handle">@HANDLE</div>
-        </div>
-    </div>
+    <div class="caster-box"><div class="caster-header">ON AIR</div><div class="caster-body"><div class="name" id="c1_name"></div><div class="handle" id="c1_handle"></div></div></div>
+    <div class="caster-box"><div class="caster-header">ON AIR</div><div class="caster-body"><div class="name" id="c2_name"></div><div class="handle" id="c2_handle"></div></div></div>
 </div>
-
 <script>
-    let lastEventTs = 0;
-    let lastConfigTs = 0;
-
+    let lastCfg = ""; let lastEvt = "";
     function sync() {
-        const config = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
-        document.getElementById('disp_c1_name').textContent = config.c1_name || 'CASTER 1';
-        document.getElementById('disp_c1_handle').textContent = config.c1_handle || '';
-        document.getElementById('disp_c2_name').textContent = config.c2_name || 'CASTER 2';
-        document.getElementById('disp_c2_handle').textContent = config.c2_handle || '';
-    }
-
-    function checkUpdates() {
-        const event = JSON.parse(localStorage.getItem('tcg_caster_event') || '{}');
-        const config = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
-
-        // Update visibility
-        if (event.ts > lastEventTs) {
-            if (event.action === 'show') document.getElementById('caster-wrapper').classList.add('active');
+        const cfg = localStorage.getItem('tcg_caster_config');
+        const evt = localStorage.getItem('tcg_caster_event');
+        if (cfg && cfg !== lastCfg) {
+            const data = JSON.parse(cfg);
+            document.getElementById('c1_name').textContent = data.c1_name;
+            document.getElementById('c1_handle').textContent = data.c1_handle;
+            document.getElementById('c2_name').textContent = data.c2_name;
+            document.getElementById('c2_handle').textContent = data.c2_handle;
+            lastCfg = cfg;
+        }
+        if (evt && evt !== lastEvt) {
+            const data = JSON.parse(evt);
+            if(data.action === 'show') document.getElementById('caster-wrapper').classList.add('active');
             else document.getElementById('caster-wrapper').classList.remove('active');
-            lastEventTs = event.ts;
-        }
-
-        // Update names if changed in settings
-        if (config.ts > lastConfigTs) {
-            sync();
-            lastConfigTs = config.ts;
+            lastEvt = evt;
         }
     }
-
-    // Toggle with 'D' key for testing in browser
-    window.addEventListener('keydown', (e) => { if(e.key === 'd') document.getElementById('caster-wrapper').classList.toggle('active'); });
-
-    setInterval(checkUpdates, 500);
+    setInterval(sync, 300);
 </script>
 </body>
 </html>

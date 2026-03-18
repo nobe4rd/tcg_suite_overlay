@@ -2,70 +2,41 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Standings Controller</title>
+    <title>Standings Control</title>
     <style>
-        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 20px; }
-        .container { max-width: 800px; margin: auto; background: var(--panel); padding: 20px; border-radius: 12px; border: 1px solid #333; }
-        h2 { color: var(--accent); text-transform: uppercase; margin-top: 0; text-align: center; }
-        
-        .player-row { display: grid; grid-template-columns: 40px 1fr 80px 80px 80px; gap: 10px; margin-bottom: 8px; align-items: center; background: #111; padding: 8px; border-radius: 4px; }
-        input { background: #000; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; text-align: center; }
-        input.name-input { text-align: left; padding-left: 10px; }
-        label { font-size: 10px; color: #888; text-transform: uppercase; text-align: center; }
-        
-        .header-row { display: grid; grid-template-columns: 40px 1fr 80px 80px 80px; gap: 10px; margin-bottom: 5px; padding: 0 8px; }
-        .btn-update { width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 20px; font-size: 16px; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1a1a1a; color: white; padding: 20px; }
+        .container { max-width: 700px; margin: auto; background: #252525; padding: 20px; border-radius: 8px; }
+        .row { display: grid; grid-template-columns: 30px 1fr 60px 60px 60px; gap: 10px; margin-bottom: 5px; }
+        input { background: #000; color: white; border: 1px solid #444; padding: 5px; border-radius: 3px; text-align: center; }
+        .name-in { text-align: left; }
+        button { width: 100%; padding: 15px; background: #28a745; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 20px; }
     </style>
 </head>
 <body onload="init()">
     <div class="container">
-        <h2>Tournament Standings Control</h2>
-        <div class="header-row">
-            <div></div><div>NAME</div><div>W</div><div>L</div><div>T</div>
-        </div>
-        <div id="player-list"></div>
-        <button class="btn-update" onclick="saveStandings()">UPDATE & SORT STANDINGS</button>
+        <h2 style="color:#ffcb05">Standings</h2>
+        <div id="list"></div>
+        <button onclick="save()">Update & Sort Standings</button>
     </div>
-
     <script>
         function init() {
-            const list = document.getElementById('player-list');
-            const saved = JSON.parse(localStorage.getItem('tcg_standings') || '[]');
-            
-            for (let i = 0; i < 16; i++) {
-                const p = saved[i] || { name: `Player ${i+1}`, w: 0, l: 0, t: 0 };
-                list.innerHTML += `
-                    <div class="player-row" data-id="${i}">
-                        <div style="color:#555; font-size:12px;">${i+1}</div>
-                        <input type="text" class="name-input" value="${p.name}">
-                        <input type="number" class="w-input" value="${p.w}">
-                        <input type="number" class="l-input" value="${p.l}">
-                        <input type="number" class="t-input" value="${p.t}">
-                    </div>`;
+            const saved = JSON.parse(localStorage.getItem('tcg_standings_raw') || '[]');
+            const list = document.getElementById('list');
+            for(let i=0; i<16; i++) {
+                const p = saved[i] || {n:'', w:0, l:0, t:0};
+                list.innerHTML += `<div class="p-row row"><span>${i+1}</span><input type="text" class="name-in" value="${p.n}"><input type="number" class="w" value="${p.w}"><input type="number" class="l" value="${p.l}"><input type="number" class="t" value="${p.t}"></div>`;
             }
         }
-
-        function saveStandings() {
+        function save() {
             const players = [];
-            document.querySelectorAll('.player-row').forEach(row => {
-                const w = parseInt(row.querySelector('.w-input').value) || 0;
-                const t = parseInt(row.querySelector('.t-input').value) || 0;
-                players.push({
-                    name: row.querySelector('.name-input').value,
-                    w: w,
-                    l: parseInt(row.querySelector('.l-input').value) || 0,
-                    t: t,
-                    points: (w * 3) + (t * 1) // Standard TCG Point Calc
-                });
+            document.querySelectorAll('.p-row').forEach(r => {
+                const w = parseInt(r.querySelector('.w').value)||0; const t = parseInt(r.querySelector('.t').value)||0;
+                players.push({ n: r.querySelector('.name-in').value, w: w, l: parseInt(r.querySelector('.l').value)||0, t: t, pts: (w*3)+t });
             });
-
-            // Sort by points (High to Low)
-            players.sort((a, b) => b.points - a.points);
-            
-            localStorage.setItem('tcg_standings', JSON.stringify(players));
-            localStorage.setItem('tcg_standings_ts', Date.now());
-            alert("Standings updated!");
+            localStorage.setItem('tcg_standings_raw', JSON.stringify(players));
+            players.sort((a,b) => b.pts - a.pts);
+            localStorage.setItem('tcg_standings', JSON.stringify({ data: players, ts: Date.now() }));
+            alert("Sorted!");
         }
     </script>
 </body>

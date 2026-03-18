@@ -4,90 +4,53 @@
     <meta charset="UTF-8">
     <title>Caster Control Center</title>
     <style>
-        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; --red: #dc3545; --green: #28a745; --blue: #0072ff; }
+        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 20px; display: flex; justify-content: center; }
-        .card { background: var(--panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        h2 { color: var(--accent); text-transform: uppercase; margin: 0 0 20px 0; letter-spacing: 1px; border-bottom: 1px solid #444; padding-bottom: 10px; text-align: center; }
-        
-        .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 30px; }
-        button { padding: 12px; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 14px; text-transform: uppercase; }
-        button:hover { filter: brightness(1.2); }
-        
-        .btn-show { background: var(--green); grid-column: span 2; padding: 18px; font-size: 18px; }
-        .btn-hide { background: var(--red); }
-        .btn-swap { background: var(--blue); }
-
-        .input-group { margin-bottom: 15px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid #333; }
-        label { display: block; color: #888; font-size: 11px; margin-bottom: 5px; text-transform: uppercase; font-weight: bold; }
-        input { width: 100%; padding: 10px; background: #000; color: white; border: 1px solid #444; border-radius: 4px; box-sizing: border-box; font-size: 15px; margin-bottom: 10px; }
-        input:focus { border-color: var(--accent); outline: none; }
-        
-        .btn-save { width: 100%; padding: 12px; background: #444; margin-top: 10px; color: #fff; }
+        .card { background: var(--panel); padding: 30px; border-radius: 12px; width: 450px; border: 1px solid #333; }
+        h2 { color: var(--accent); text-transform: uppercase; margin: 0 0 20px 0; text-align: center; }
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        button { padding: 12px; cursor: pointer; border-radius: 4px; border: none; font-weight: bold; text-transform: uppercase; }
+        .btn-show { background: #28a745; color: white; grid-column: span 2; padding: 18px; }
+        .btn-hide { background: #dc3545; color: white; }
+        .btn-swap { background: #0072ff; color: white; }
+        input { width: 100%; padding: 10px; background: #000; color: white; border: 1px solid #444; margin-bottom: 10px; box-sizing: border-box; }
+        .input-box { background: rgba(0,0,0,0.3); padding: 15px; border-radius: 6px; margin-bottom: 15px; }
     </style>
 </head>
-<body onload="loadConfig()">
+<body onload="load()">
     <div class="card">
         <h2>Caster Control</h2>
-        
-        <div class="control-grid">
-            <button class="btn-show" onclick="sendEvent('show')">Show on Stream</button>
-            <button class="btn-hide" onclick="sendEvent('hide')">Hide Overlay</button>
-            <button class="btn-swap" onclick="swapCasters()">Swap Sides ⇄</button>
+        <div class="btn-group">
+            <button class="btn-show" onclick="sendEvent('show')">Show Overlay</button>
+            <button class="btn-hide" onclick="sendEvent('hide')">Hide</button>
+            <button class="btn-swap" onclick="swap()">Swap ⇄</button>
         </div>
-
-        <div class="input-group">
-            <label>Caster 1 (Left)</label>
-            <input type="text" id="c1_name" placeholder="Name">
-            <input type="text" id="c1_handle" placeholder="@Handle / Title">
+        <div class="input-box">
+            <label>Left Caster</label>
+            <input type="text" id="c1_n" placeholder="Name"><input type="text" id="c1_h" placeholder="@Handle">
         </div>
-
-        <div class="input-group">
-            <label>Caster 2 (Right)</label>
-            <input type="text" id="c2_name" placeholder="Name">
-            <input type="text" id="c2_handle" placeholder="@Handle / Title">
+        <div class="input-box">
+            <label>Right Caster</label>
+            <input type="text" id="c2_n" placeholder="Name"><input type="text" id="c2_h" placeholder="@Handle">
         </div>
-
-        <button class="btn-save" onclick="saveConfig()">Save & Sync Names</button>
+        <button style="width:100%; background:#444; color:white;" onclick="save()">Sync Names</button>
     </div>
-
     <script>
-        function loadConfig() {
-            const config = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
-            document.getElementById('c1_name').value = config.c1_name || '';
-            document.getElementById('c1_handle').value = config.c1_handle || '';
-            document.getElementById('c2_name').value = config.c2_name || '';
-            document.getElementById('c2_handle').value = config.c2_handle || '';
+        function load() {
+            const c = JSON.parse(localStorage.getItem('tcg_caster_config') || '{}');
+            document.getElementById('c1_n').value = c.c1_name || ''; document.getElementById('c1_h').value = c.c1_handle || '';
+            document.getElementById('c2_n').value = c.c2_name || ''; document.getElementById('c2_h').value = c.c2_handle || '';
         }
-
-        function saveConfig() {
-            const config = {
-                c1_name: document.getElementById('c1_name').value,
-                c1_handle: document.getElementById('c1_handle').value,
-                c2_name: document.getElementById('c2_name').value,
-                c2_handle: document.getElementById('c2_handle').value,
-                ts: Date.now()
-            };
-            localStorage.setItem('tcg_caster_config', JSON.stringify(config));
+        function save() {
+            const data = { c1_name: document.getElementById('c1_n').value, c1_handle: document.getElementById('c1_h').value, c2_name: document.getElementById('c2_n').value, c2_handle: document.getElementById('c2_h').value, ts: Date.now() };
+            localStorage.setItem('tcg_caster_config', JSON.stringify(data));
         }
-
-        function sendEvent(action) {
-            // Ensure names are synced before showing
-            saveConfig();
-            localStorage.setItem('tcg_caster_event', JSON.stringify({ action: action, ts: Date.now() }));
-        }
-
-        function swapCasters() {
-            const n1 = document.getElementById('c1_name').value;
-            const h1 = document.getElementById('c1_handle').value;
-            const n2 = document.getElementById('c2_name').value;
-            const h2 = document.getElementById('c2_handle').value;
-
-            document.getElementById('c1_name').value = n2;
-            document.getElementById('c1_handle').value = h2;
-            document.getElementById('c2_name').value = n1;
-            document.getElementById('c2_handle').value = h1;
-
-            saveConfig(); // Immediately sync the change to the overlay
+        function sendEvent(a) { save(); localStorage.setItem('tcg_caster_event', JSON.stringify({ action: a, ts: Date.now() })); }
+        function swap() {
+            let n1 = document.getElementById('c1_n').value; let h1 = document.getElementById('c1_h').value;
+            document.getElementById('c1_n').value = document.getElementById('c2_n').value; document.getElementById('c1_h').value = document.getElementById('c2_h').value;
+            document.getElementById('c2_n').value = n1; document.getElementById('c2_h').value = h1;
+            save();
         }
     </script>
 </body>
