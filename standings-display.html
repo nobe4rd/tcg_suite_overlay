@@ -49,29 +49,48 @@
 
     async function updateStandings() {
         try {
-            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+            // Fetch using the simplest possible settings to avoid CORS double-triggering
+            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now(), {
+                method: 'GET',
+                mode: 'cors' 
+            });
+
+            if (!res.ok) return; // Exit if the file isn't ready or server is down
+            
             const data = await res.json();
 
+            // Use the global timestamp 'ts' to check for any stream-wide update
             if (data.ts !== lastStandingsTs && data.standings) {
+                console.log("Standings Update Detected:", data.ts);
                 lastStandingsTs = data.ts;
                 
                 const container = document.getElementById('standings-table');
+                
+                // Build the table rows
+                const rowsHtml = data.standings.map((p, i) => `
+                    <div class="row">
+                        <span>${i + 1}</span>
+                        <span>${p.name}</span>
+                        <span>${p.points}</span>
+                        <span>${p.w}-${p.l}-${p.t}</span>
+                    </div>
+                `).join('');
+
                 container.innerHTML = `
-                    <div class="header"><span>#</span><span>PLAYER</span><span>POINTS</span><span>W-L-T</span></div>
-                    ${data.standings.map((p, i) => `
-                        <div class="row">
-                            <span>${i + 1}</span>
-                            <span>${p.name}</span>
-                            <span>${p.points}</span>
-                            <span>${p.w}-${p.l}-${p.t}</span>
-                        </div>
-                    `).join('')}
+                    <div class="header">
+                        <span>#</span><span>PLAYER</span><span>POINTS</span><span>W-L-T</span>
+                    </div>
+                    ${rowsHtml}
                 `;
             }
-        } catch (e) { }
+        } catch (e) {
+            // Fail silently - common if server.py is restarting
+        }
     }
 
-    setInterval(updateStandings, 1000); // Standings don't need to be frame-perfect
+    // Initialize immediately then poll
+    updateStandings();
+    setInterval(updateStandings, 2000); 
 </script>
 </body>
 </html>
