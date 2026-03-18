@@ -251,7 +251,31 @@
 
     <script>
         let lastTs = 0;
+        function drawPrizes(containerId, prizesRemaining, penalties) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
 
+            container.innerHTML = '';
+
+            // We always create exactly 6 slots
+            for (let i = 0; i < 6; i++) {
+                const ball = document.createElement('div');
+                ball.className = 'pokeball';
+
+                // PRIORITY 1: Is this a Penalty slot?
+                // (Penalties occupy the outermost slots first)
+                if (i < penalties) {
+                    ball.classList.add('penalty');
+                }
+                // PRIORITY 2: Is this prize "Taken"?
+                // (If 4 prizes left, slots 4 and 5 are dimmed)
+                else if (i >= prizesRemaining) {
+                    ball.classList.add('taken');
+                }
+
+                container.appendChild(ball);
+            }
+        }
         async function sync() {
             try {
                 const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
@@ -316,6 +340,8 @@
                             p2Container.prepend(slot);
                         }
                     }
+                    drawPrizes('p1_ball_container', data.p1.prizes, data.p1.pen);
+                    drawPrizes('p2_ball_container', data.p2.prizes, data.p2.pen);
                 }
 
             } catch (e) { }
