@@ -49,7 +49,7 @@
 
     async function updateStandings() {
         try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
+            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
             const data = await res.json();
 
             if (data.ts !== lastStandingsTs && data.standings) {
