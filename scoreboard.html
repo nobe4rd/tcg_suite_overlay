@@ -255,49 +255,51 @@
                     document.documentElement.style.setProperty('--p1-color', data.p1_color);
                     document.documentElement.style.setProperty('--p2-color', data.p2_color);
 
-                    // --- Update Player 1 (Left Side) ---
+                    // --- Update Player 1 (Left Side: Outer-Left to Inner-Right) ---
                     const p1Container = document.getElementById('p1_ball_container');
                     if (p1Container) {
                         p1Container.innerHTML = '';
-                        p1Container.style.justifyContent = 'flex-start'; // Fill left-to-right
+                        const p1Penalties = data.p1.pen || 0;
+                        const p1PrizesRemaining = data.p1.prizes;
 
-                        // 1. Draw Prizes (P1 fills Left to Right)
                         for (let i = 0; i < 6; i++) {
-                            const ball = document.createElement('div');
-                            ball.className = 'pokeball';
-                            // Dim the balls from right-to-left as prizes are taken
-                            if (i >= data.p1.prizes) ball.classList.add('taken');
-                            p1Container.appendChild(ball);
-                        }
+                            const slot = document.createElement('div');
+                            slot.className = 'pokeball';
 
-                        // 2. Draw Penalties (P1 Red Balls go on the far LEFT)
-                        for (let i = 0; i < (data.p1.pen || 0); i++) {
-                            const penBall = document.createElement('div');
-                            penBall.className = 'pokeball penalty';
-                            p1Container.prepend(penBall); // Puts red balls at the very start
+                            if (i < p1Penalties) {
+                                // Slots 0, 1, etc. become Red Penalties
+                                slot.classList.add('penalty');
+                            } else if (i >= p1PrizesRemaining) {
+                                // Slots that are no longer "active" prizes become dimmed
+                                slot.classList.add('taken');
+                            }
+                            // Otherwise, it stays a normal red/white prize ball
+                            p1Container.appendChild(slot);
                         }
                     }
 
-                    // --- Update Player 2 (Right Side) ---
+                    // --- Update Player 2 (Right Side: Outer-Right to Inner-Left) ---
                     const p2Container = document.getElementById('p2_ball_container');
                     if (p2Container) {
                         p2Container.innerHTML = '';
-                        p2Container.style.justifyContent = 'flex-end'; // Fill right-to-left
+                        const p2Penalties = data.p2.pen || 0;
+                        const p2PrizesRemaining = data.p2.prizes;
 
-                        // 1. Draw Prizes (P2 fills Right to Left)
+                        // We loop backwards or use flex-direction: row-reverse to keep the 
+                        // "outer" edge as the starting point for penalties
                         for (let i = 0; i < 6; i++) {
-                            const ball = document.createElement('div');
-                            ball.className = 'pokeball';
-                            // Mirrored logic: dim from left-to-right
-                            if (i >= data.p2.prizes) ball.classList.add('taken');
-                            p2Container.appendChild(ball);
-                        }
+                            const slot = document.createElement('div');
+                            slot.className = 'pokeball';
 
-                        // 2. Draw Penalties (P2 Red Balls go on the far RIGHT)
-                        for (let i = 0; i < (data.p2.pen || 0); i++) {
-                            const penBall = document.createElement('div');
-                            penBall.className = 'pokeball penalty';
-                            p2Container.appendChild(penBall); // Appends red balls to the very end
+                            if (i < p2Penalties) {
+                                slot.classList.add('penalty');
+                            } else if (i >= p2PrizesRemaining) {
+                                slot.classList.add('taken');
+                            }
+
+                            // Use prepend for P2 so the first index (penalties) 
+                            // stays on the far RIGHT of the bar
+                            p2Container.prepend(slot);
                         }
                     }
                 }
