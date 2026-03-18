@@ -61,12 +61,17 @@
             const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
             const data = await res.json();
 
-            // 1. Always keep names synced in the background
+            // 1. Always keep names synced (Using the correct 'disp_' prefix)
             if (data.casters) {
-                document.getElementById('c1_name').textContent = data.casters.c1_name;
-                document.getElementById('c1_handle').textContent = data.casters.c1_handle;
-                document.getElementById('c2_name').textContent = data.casters.c2_name;
-                document.getElementById('c2_handle').textContent = data.casters.c2_handle;
+                const c1n = document.getElementById('disp_c1_name');
+                const c1h = document.getElementById('disp_c1_handle');
+                const c2n = document.getElementById('disp_c2_name');
+                const c2h = document.getElementById('disp_c2_handle');
+
+                if(c1n) c1n.textContent = data.casters.c1_name || "CASTER 1";
+                if(c1h) c1h.textContent = data.casters.c1_handle || "@HANDLE";
+                if(c2n) c2n.textContent = data.casters.c2_name || "CASTER 2";
+                if(c2h) c2h.textContent = data.casters.c2_handle || "@HANDLE";
             }
 
             // 2. Trigger Animations based on the event
@@ -74,15 +79,18 @@
                 lastCasterTs = data.caster_event.ts;
                 
                 const wrapper = document.getElementById('caster-wrapper');
+                // Check for 'show' action, otherwise hide
                 if (data.caster_event.action === 'show') {
                     wrapper.classList.add('active');
                 } else {
                     wrapper.classList.remove('active');
                 }
             }
-        } catch (e) { }
+        } catch (e) { console.error("Overlay Sync Error:", e); }
     }
 
+    // Initialize and set interval
+    checkCasters(); 
     setInterval(checkCasters, 500);
 </script>
 </body>
