@@ -265,43 +265,46 @@
 
         // --- API & SEARCH LOGIC ---
 
+        let allowedSets = []; // Global cache for speed
+
+        // 1. Run this once when the page opens to load your format
+        async function loadFormat() {
+            try {
+                const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+                const data = await res.json();
+                allowedSets = data.standard_sets || [];
+                console.log("Format loaded into memory:", allowedSets);
+                document.getElementById('debugLog').innerHTML += `<div class="log-entry" style="color:var(--yellow)">Format Loaded: ${allowedSets.length} sets active.</div>`;
+            } catch (e) {
+                console.error("Failed to load format constraints:", e);
+            }
+        }
+
+        // 2. The optimized Search function
         async function search() {
             const query = document.getElementById('search').value;
             const log = document.getElementById('debugLog');
             if (!query) return;
 
-            log.innerHTML += `<div class="log-entry">Fetching format constraints...</div>`;
+            // Use the CACHED allowedSets instead of fetching the file again
+            let apiUrl = `https://api.pokemontcg.io/v2/cards?q=name:"${query}*"`;
+
+            if (allowedSets.length > 0) {
+                const setQuery = allowedSets.map(id => `set.id:${id}`).join(' OR ');
+                apiUrl += ` (${setQuery})`;
+            }
+
+            log.innerHTML += `<div class="log-entry">Searching API...</div>`;
 
             try {
-                // 1. Get your allowed sets from the server
-                const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-                const streamData = await res.json();
-                const allowedSets = streamData.standard_sets || [];
-
-                // 2. Build the API Query
-                // We start with the card name
-                let apiUrl = `https://api.pokemontcg.io/v2/cards?q=name:"${query}*"`;
-
-                // If you have sets selected in Format Manager, we add them to the query
-                if (allowedSets.length > 0) {
-                    // The API uses (set.id:set1 OR set.id:set2) syntax
-                    const setQuery = allowedSets.map(id => `set.id:${id}`).join(' OR ');
-                    apiUrl += ` (${setQuery})`;
-                }
-
-                log.innerHTML += `<div class="log-entry">Searching API...</div>`;
-
-                // 3. Execute Search
-                const response = await fetch(apiUrl, {
-                    headers: { 'X-Api-Key': 'YOUR_API_KEY_HERE' } // Optional, but helps with speed
-                });
+                const response = await fetch(apiUrl);
                 const data = await response.json();
 
                 const resultsDiv = document.getElementById('results');
                 resultsDiv.innerHTML = '';
 
                 if (!data.data || data.data.length === 0) {
-                    log.innerHTML += `<div class="log-entry" style="color:#ffcb05">No cards found in selected sets.</div>`;
+                    log.innerHTML += `<div class="log-entry" style="color:#ffcb05">No cards found in current format.</div>`;
                     return;
                 }
 
@@ -317,13 +320,15 @@
                     resultsDiv.appendChild(div);
                 });
 
-                log.innerHTML += `<div class="log-entry" style="color:var(--green)">Found ${data.data.length} cards in format.</div>`;
+                log.innerHTML += `<div class="log-entry" style="color:var(--green)">Found ${data.data.length} cards.</div>`;
                 log.scrollTop = log.scrollHeight;
-
             } catch (e) {
-                log.innerHTML += `<div class="log-entry" style="color:red">Search Error: ${e.message}</div>`;
+                log.innerHTML += `<div class="log-entry" style="color:red">API Error: ${e.message}</div>`;
             }
         }
+
+        // 3. Initialize the format on boot
+        loadFormat();
 
         function preview(url) {
             currentHighUrl = url;
