@@ -2,56 +2,69 @@ import http.server
 import json
 import os
 
-# Configuration
 PORT = 8000
-BIND_ADDRESS = '127.0.0.1'  # Only allows requests from THIS machine
-DIRECTORY = os.path.dirname(os.path.abspath(__file__)) # Locks to this folder
+BIND_ADDRESS = '127.0.0.1'
+DIRECTORY = os.path.dirname(os.path.abspath(__file__))
 
 class TCGHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        # Tell the handler to only serve files from this specific directory
         super().__init__(*args, directory=DIRECTORY, **kwargs)
+
+    # This handles the "Pre-flight" check browsers do before a POST
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+
+    def do_GET(self):
+        # We intercept GET to add the CORS header so the Overlay can read the JSON
+        if self.path.startswith('/stream_data.json'):
+            self.send_response(200)
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+            self.end_headers()
+            
+            json_path = os.path.join(DIRECTORY, 'stream_data.json')
+            if os.path.exists(json_path):
+                with open(json_path, 'rb') as f:
+                    self.wfile.write(f.read())
+            else:
+                self.wfile.write(b'{}')
+            return
+        
+        # For all other files (HTML/CSS), serve normally but add CORS
+        return super().do_GET()
+
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        super().end_headers()
 
     def do_POST(self):
         if self.path == '/update-data':
             content_length = int(self.headers['Content-Length'])
             post_data = self.rfile.read(content_length)
             
-            # Absolute path to the JSON file to prevent directory traversal
-            json_path = os.path.join(DIRECTORY, 'stream_data.json')
-            
             try:
-                # Validate that the incoming data is actually JSON
-                json.loads(post_data) 
-                
+                json.loads(post_data) # Validate
+                json_path = os.path.join(DIRECTORY, 'stream_data.json')
                 with open(json_path, 'wb') as f:
                     f.write(post_data)
                     
                 self.send_response(200)
-                self.send_header('Content-Type', 'application/json')
                 self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(b'{"status":"saved"}')
-            except json.JSONDecodeError:
-                self.send_response(400)
+            except Exception as e:
+                self.send_response(500)
                 self.end_headers()
-                self.wfile.write(b'{"status":"invalid_json"}')
-
-    # Security: Disable CGI to prevent remote script execution
-    def do_GET(self):
-        return super().do_GET()
+                self.wfile.write(str(e).encode())
 
 if __name__ == '__main__':
-    # Force the server to only listen on the local loopback adapter
     server_address = (BIND_ADDRESS, PORT)
     httpd = http.server.HTTPServer(server_address, TCGHandler)
-    
-    print(f"--- TCG LOCAL SECURE SERVER ---")
-    print(f"Serving folder: {DIRECTORY}")
-    print(f"Local access only: http://{BIND_ADDRESS}:{PORT}")
-    print(f"Press Ctrl+C to stop.")
-    
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print("\nServer stopped.")
+    print(f"Server running with CORS enabled at http://{BIND_ADDRESS}:{PORT}")
+    httpd.serve_forever()
