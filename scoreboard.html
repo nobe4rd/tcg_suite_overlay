@@ -144,6 +144,20 @@
             transform: translate(-50%, -50%);
         }
 
+        /* Player 1 (Left side) fills normally Left-to-Right */
+        #p1_ball_container {
+            display: flex;
+            justify-content: flex-start;
+            flex-direction: row;
+        }
+
+        /* Player 2 (Right side) fills Reverse: Right-to-Left */
+        #p2_ball_container {
+            display: flex;
+            justify-content: flex-end;
+            flex-direction: row-reverse;
+        }
+
         .pokeball.taken {
             opacity: 0.15;
             filter: grayscale(1);
