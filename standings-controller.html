@@ -2,113 +2,156 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Standings Controller</title>
+    <title>Standings Manager</title>
     <style>
-        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; }
+        :root { --accent: #ffcb05; --bg: #1a1a1a; --panel: #252525; --green: #28a745; --red: #dc3545; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 20px; }
-        .container { max-width: 800px; margin: auto; background: var(--panel); padding: 20px; border-radius: 12px; border: 1px solid #333; }
-        h2 { color: var(--accent); text-transform: uppercase; margin-top: 0; text-align: center; }
+        .card { background: var(--panel); padding: 20px; border-radius: 12px; border: 1px solid #333; max-width: 900px; margin: auto; }
         
-        .player-row { display: grid; grid-template-columns: 40px 1fr 80px 80px 80px; gap: 10px; margin-bottom: 8px; align-items: center; background: #111; padding: 8px; border-radius: 4px; }
-        input { background: #000; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; text-align: center; }
-        input.name-input { text-align: left; padding-left: 10px; }
-        label { font-size: 10px; color: #888; text-transform: uppercase; text-align: center; }
+        h2 { color: var(--accent); margin-top: 0; text-transform: uppercase; letter-spacing: 1px; }
         
-        .header-row { display: grid; grid-template-columns: 40px 1fr 80px 80px 80px; gap: 10px; margin-bottom: 5px; padding: 0 8px; }
-        .btn-update { width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 20px; font-size: 16px; }
+        .player-entry { 
+            display: grid; 
+            /* Grid: Name, W, L, T, Total Pts, Record String, Delete */
+            grid-template-columns: 2fr 60px 60px 60px 80px 100px 50px; 
+            gap: 10px; 
+            background: rgba(0,0,0,0.2); 
+            padding: 10px; 
+            border-radius: 6px; 
+            margin-bottom: 8px; 
+            align-items: center;
+        }
+
+        input { padding: 8px; background: #111; border: 1px solid #444; color: white; border-radius: 4px; width: 100%; box-sizing: border-box; }
+        input[readonly] { background: #222; border-color: #333; color: var(--accent); font-weight: bold; text-align: center; }
+        
+        button { cursor: pointer; border: none; border-radius: 4px; font-weight: bold; transition: 0.2s; }
+        .btn-add { background: var(--accent); color: #000; padding: 10px 20px; margin-bottom: 20px; }
+        .btn-save { background: var(--green); color: white; width: 100%; padding: 15px; font-size: 1.1em; margin-top: 20px; }
+        .btn-del { background: var(--red); color: white; height: 35px; width: 35px; }
+        
+        button:hover { filter: brightness(1.2); }
+        .labels { display: grid; grid-template-columns: 2fr 60px 60px 60px 80px 100px 50px; gap: 10px; padding: 0 10px 5px 10px; font-size: 0.7em; color: #888; text-transform: uppercase; text-align: center; }
+        .labels div:first-child { text-align: left; }
     </style>
 </head>
-<body onload="init()">
-    <div class="container">
-        <h2>Tournament Standings Control</h2>
-        <div class="header-row">
-            <div></div><div>NAME</div><div>W</div><div>L</div><div>T</div>
-        </div>
-        <div id="player-list"></div>
-        <button class="btn-update" onclick="saveStandings()">UPDATE & SORT STANDINGS</button>
+<body onload="loadFromJSON()">
+
+<div class="card">
+    <h2>Tournament Standings Controller</h2>
+    
+    <button class="btn-add" onclick="addPlayer()">+ Add New Player</button>
+
+    <div class="labels">
+        <div>Player Name</div>
+        <div>W</div>
+        <div>L</div>
+        <div>T</div>
+        <div>Pts</div>
+        <div>Record</div>
+        <div></div>
     </div>
 
-    <script>
-// Helper to send data to the server
-    async function saveToFile(data) {
-        try {
-            await fetch('/update-data', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-        } catch (e) {
-            console.error("Server Error: Ensure server.py is running.", e);
-        }
-    }
+    <div id="player-list"></div>
 
-    async function init() {
-        const list = document.getElementById('player-list');
-        let savedStandings = [];
+    <button class="btn-save" onclick="saveToJSON()">Sync Standings to Stream</button>
+</div>
 
-        // 1. Load existing standings from the JSON file
-        try {
-            const res = await fetch('stream_data.json?nocache=' + Date.now());
-            const config = await res.json();
-            savedStandings = config.standings || [];
-        } catch (e) {
-            console.log("No existing standings in stream_data.json");
-        }
-        
-        // 2. Render 16 rows
-        list.innerHTML = ""; // Clear loader
-        for (let i = 0; i < 16; i++) {
-            const p = savedStandings[i] || { name: "", w: 0, l: 0, t: 0 };
-            list.innerHTML += `
-                <div class="player-row">
-                    <div style="color:#555; font-size:12px;">${i+1}</div>
-                    <input type="text" class="name-input" value="${p.name}" placeholder="Player Name">
-                    <input type="number" class="w-input" value="${p.w}">
-                    <input type="number" class="l-input" value="${p.l}">
-                    <input type="number" class="t-input" value="${p.t}">
-                </div>`;
-        }
-    }
-
-    async function saveStandings() {
-        const players = [];
-        document.querySelectorAll('.player-row').forEach(row => {
-            const name = row.querySelector('.name-input').value.trim();
-            // Only include players that have a name entered
-            if (name !== "") {
-                const w = parseInt(row.querySelector('.w-input').value) || 0;
-                const t = parseInt(row.querySelector('.t-input').value) || 0;
-                players.push({
-                    name: name,
-                    w: w,
-                    l: parseInt(row.querySelector('.l-input').value) || 0,
-                    t: t,
-                    points: (w * 3) + (t * 1)
-                });
-            }
-        });
-
-        // Sort by points (High to Low)
-        players.sort((a, b) => b.points - a.points);
-        
-        // 1. Get current full state of the stream
-        let currentData = {};
+<script>
+    // 1. LOAD: Grab existing standings and parse the record string back into W/L/T
+    async function loadFromJSON() {
         try {
             const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-            currentData = await res.json();
-        } catch(e) { currentData = {}; }
-
-        // 2. Merge standings into the master file
-        const updatedData = {
-            ...currentData,
-            standings: players,
-            ts: Date.now() // Signals all overlays to refresh
-        };
-
-        // 3. Save
-        await saveToFile(updatedData);
-        alert("Standings synchronized and sorted!");
+            const data = await res.json();
+            
+            if (data.standings && data.standings.length > 0) {
+                const list = document.getElementById('player-list');
+                list.innerHTML = ''; 
+                data.standings.forEach(p => {
+                    // Split "W-L-T" back into individual numbers
+                    const parts = (p.record || "0-0-0").split('-');
+                    addPlayer(p.name, parts[0], parts[1], parts[2]);
+                });
+            } else {
+                addPlayer();
+            }
+        } catch (e) {
+            addPlayer();
+        }
     }
-    </script>
+
+    // 2. UI: Add a row with individual W/L/T inputs
+    function addPlayer(name = "", w = 0, l = 0, t = 0) {
+        const list = document.getElementById('player-list');
+        const div = document.createElement('div');
+        div.className = 'player-entry';
+        
+        // We calculate points based on standard TCG rules: Win = 3, Tie = 1, Loss = 0
+        const initialPts = (w * 3) + (t * 1);
+        const initialRec = `${w}-${l}-${t}`;
+
+        div.innerHTML = `
+            <input type="text" class="p-name" value="${name}" placeholder="Player Name">
+            <input type="number" class="p-w" value="${w}" oninput="recalc(this)">
+            <input type="number" class="p-l" value="${l}" oninput="recalc(this)">
+            <input type="number" class="p-t" value="${t}" oninput="recalc(this)">
+            <input type="number" class="p-pts" value="${initialPts}" readonly>
+            <input type="text" class="p-rec" value="${initialRec}" readonly>
+            <button class="btn-del" onclick="this.parentElement.remove()">×</button>
+        `;
+        list.appendChild(div);
+    }
+
+    // 3. MATH: The "Live" calculation logic
+    function recalc(input) {
+        const row = input.parentElement;
+        const w = parseInt(row.querySelector('.p-w').value) || 0;
+        const l = parseInt(row.querySelector('.p-l').value) || 0;
+        const t = parseInt(row.querySelector('.p-t').value) || 0;
+
+        // Update Points (Win=3, Tie=1)
+        row.querySelector('.p-pts').value = (w * 3) + (t * 1);
+        
+        // Update Record String
+        row.querySelector('.p-rec').value = `${w}-${l}-${t}`;
+    }
+
+    // 4. SAVE: Push the calculated data back to stream_data.json
+    async function saveToJSON() {
+        const btn = document.querySelector('.btn-save');
+        const originalText = btn.innerText;
+
+        try {
+            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
+            let currentData = await res.json();
+
+            const playerRows = document.querySelectorAll('.player-entry');
+            const newStandings = Array.from(playerRows).map(row => ({
+                name: row.querySelector('.p-name').value,
+                pts: parseInt(row.querySelector('.p-pts').value) || 0,
+                record: row.querySelector('.p-rec').value
+            }));
+
+            currentData.standings = newStandings;
+            currentData.ts = Date.now();
+
+            const saveRes = await fetch('http://127.0.0.1:8000/update-data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentData)
+            });
+
+            if (saveRes.ok) {
+                btn.style.background = "#1e7e34";
+                btn.innerText = "✓ STANDINGS SYNCED";
+                setTimeout(() => { btn.style.background = ""; btn.innerText = originalText; }, 2000);
+            }
+        } catch (e) {
+            btn.style.background = "#dc3545";
+            btn.innerText = "X SERVER ERROR";
+        }
+    }
+</script>
+
 </body>
 </html>

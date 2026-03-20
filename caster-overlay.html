@@ -1,97 +1,117 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Caster Overlay</title>
     <style>
-        body { margin: 0; padding: 0; background: transparent; font-family: 'Segoe UI', sans-serif; color: white; font-weight: bold; overflow: hidden; width: 1920px; height: 1080px; }
-        
-        #caster-wrapper { 
-            position: absolute; bottom: 80px; left: 0; width: 100%; 
-            display: flex; justify-content: center; gap: 300px; 
-            opacity: 0; transform: translateY(40px); 
-            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
-        }
-        #caster-wrapper.active { opacity: 1; transform: translateY(0); }
-
-        .caster-box { 
-            width: 480px; height: 110px; 
-            background: rgba(10, 10, 10, 0.98); 
-            border-radius: 4px; border: 1px solid #444; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.8);
-            display: flex; flex-direction: column; overflow: hidden;
+        :root {
+            --accent: #ffcb05;
+            --glass: rgba(15, 15, 15, 0.9);
         }
 
-        .caster-header { 
-            height: 38px; text-align: center; font-size: 16px; color: #ffcb05; 
-            letter-spacing: 2px; text-transform: uppercase;
-            display: flex; align-items: center; justify-content: center;
-            background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%);
-            border-bottom: 2px solid rgba(255, 203, 5, 0.5);
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: transparent;
+            font-family: 'Segoe UI', sans-serif;
         }
 
-        .caster-body { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px; }
-        .name { font-size: 34px; text-transform: uppercase; line-height: 1; white-space: nowrap; }
-        .handle { font-size: 16px; color: #aaa; font-weight: normal; margin-top: 4px; }
+        #caster-wrapper {
+            position: absolute;
+            bottom: 50px;
+            left: 50px;
+            display: flex;
+            gap: 20px;
+            opacity: 0;
+            transform: translateX(-50px);
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #caster-wrapper.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .caster-box {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border-left: 5px solid var(--accent);
+            padding: 15px 30px;
+            min-width: 250px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .name {
+            color: white;
+            font-size: 1.8em;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+
+        .social {
+            color: var(--accent);
+            font-size: 1em;
+            font-weight: 600;
+            margin: 0;
+        }
     </style>
 </head>
-<body onload="sync()">
-<div id="caster-wrapper">
-    <div class="caster-box">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
-            <div class="name" id="disp_c1_name">CASTER 1</div>
-            <div id="disp_c1_handle" class="handle">@HANDLE</div>
+<body>
+
+    <div id="caster-wrapper">
+        <div class="caster-box" id="c1-box">
+            <p class="name" id="c1-name">CASTER NAME</p>
+            <p class="social" id="c1-social">@HANDLE</p>
+        </div>
+        <div class="caster-box" id="c2-box">
+            <p class="name" id="c2-name">CASTER NAME</p>
+            <p class="social" id="c2-social">@HANDLE</p>
         </div>
     </div>
-    <div class="caster-box">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
-            <div class="name" id="disp_c2_name">CASTER 2</div>
-            <div id="disp_c2_handle" class="handle">@HANDLE</div>
-        </div>
-    </div>
-</div>
 
-<script>
-    let lastCasterTs = 0;
+    <script>
+        let lastTs = 0;
 
-    async function checkCasters() {
-        try {
-            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-            const data = await res.json();
+        async function checkCasters() {
+            try {
+                const res = await fetch('http://127.0.0.1:8000/stream_data.json?t=' + Date.now());
+                const data = await res.json();
 
-            // 1. Always keep names synced (Using the correct 'disp_' prefix)
-            if (data.casters) {
-                const c1n = document.getElementById('disp_c1_name');
-                const c1h = document.getElementById('disp_c1_handle');
-                const c2n = document.getElementById('disp_c2_name');
-                const c2h = document.getElementById('disp_c2_handle');
-
-                if(c1n) c1n.textContent = data.casters.c1_name || "CASTER 1";
-                if(c1h) c1h.textContent = data.casters.c1_handle || "@HANDLE";
-                if(c2n) c2n.textContent = data.casters.c2_name || "CASTER 2";
-                if(c2h) c2h.textContent = data.casters.c2_handle || "@HANDLE";
-            }
-
-            // 2. Trigger Animations based on the event
-            if (data.caster_event && data.caster_event.ts !== lastCasterTs) {
-                lastCasterTs = data.caster_event.ts;
-                
-                const wrapper = document.getElementById('caster-wrapper');
-                // Check for 'show' action, otherwise hide
-                if (data.caster_event.action === 'show') {
-                    wrapper.classList.add('active');
-                } else {
-                    wrapper.classList.remove('active');
+                // Only trigger animation if the timestamp (ts) changed
+                if (data.ts !== lastTs) {
+                    lastTs = data.ts;
+                    updateAndShow(data.casters);
                 }
-            }
-        } catch (e) { console.error("Overlay Sync Error:", e); }
-    }
+            } catch (e) {}
+        }
 
-    // Initialize and set interval
-    checkCasters(); 
-    setInterval(checkCasters, 500);
-</script>
+        function updateAndShow(casters) {
+            if (!casters || casters.length < 1) return;
+
+            document.getElementById('c1-name').innerText = casters[0].name;
+            document.getElementById('c1-social').innerText = casters[0].social || "";
+            
+            // Hide/Show Caster 2 if they exist
+            if (casters[1]) {
+                document.getElementById('c2-box').style.display = "block";
+                document.getElementById('c2-name').innerText = casters[1].name;
+                document.getElementById('c2-social').innerText = casters[1].social || "";
+            } else {
+                document.getElementById('c2-box').style.display = "none";
+            }
+
+            // Animate In
+            const wrapper = document.getElementById('caster-wrapper');
+            wrapper.classList.add('show');
+
+            // Auto-hide after 8 seconds
+            setTimeout(() => {
+                wrapper.classList.remove('show');
+            }, 8000);
+        }
+
+        setInterval(checkCasters, 2000);
+    </script>
 </body>
 </html>
