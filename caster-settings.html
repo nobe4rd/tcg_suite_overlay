@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <title>Caster Control Center</title>
@@ -62,24 +61,11 @@
             text-transform: uppercase;
         }
 
-        button:hover {
-            filter: brightness(1.2);
-        }
+        button:hover { filter: brightness(1.2); }
 
-        .btn-show {
-            background: var(--green);
-            grid-column: span 2;
-            padding: 18px;
-            font-size: 18px;
-        }
-
-        .btn-hide {
-            background: var(--red);
-        }
-
-        .btn-swap {
-            background: var(--blue);
-        }
+        .btn-show { background: var(--green); grid-column: span 2; padding: 18px; font-size: 18px; }
+        .btn-hide { background: var(--red); grid-column: span 2; }
+        .btn-swap { background: var(--blue); grid-column: span 2; }
 
         .input-group {
             margin-bottom: 15px;
@@ -110,18 +96,9 @@
             margin-bottom: 10px;
         }
 
-        input:focus {
-            border-color: var(--accent);
-            outline: none;
-        }
+        input:focus { border-color: var(--accent); outline: none; }
 
-        .btn-save {
-            width: 100%;
-            padding: 12px;
-            background: #444;
-            margin-top: 10px;
-            color: #fff;
-        }
+        .btn-save { width: 100%; padding: 12px; background: #444; margin-top: 10px; color: #fff; }
     </style>
 </head>
 
@@ -151,41 +128,23 @@
     </div>
 
     <script>
-        // Helper to send data and trigger a UI confirmation
         async function saveToFile(data) {
             const btn = document.querySelector('.btn-save');
             const originalText = btn.innerText;
-
             try {
                 const response = await fetch('http://127.0.0.1:8000/update-data', {
                     method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
                 });
-
                 if (response.ok) {
-                    // Success Feedback
-                    btn.style.background = "#28a745"; // Turn button green
+                    btn.style.background = "#28a745";
                     btn.innerText = "✓ SYNCED TO STREAM";
-                    console.log("Caster data confirmed in stream_data.json");
-
-                    // Reset button after 2 seconds
-                    setTimeout(() => {
-                        btn.style.background = "";
-                        btn.innerText = originalText;
-                    }, 2000);
-                } else {
-                    throw new Error("Server rejected the save");
+                    setTimeout(() => { btn.style.background = ""; btn.innerText = originalText; }, 2000);
                 }
             } catch (e) {
-                // Error Feedback
-                btn.style.background = "#dc3545"; // Turn button red
+                btn.style.background = "#dc3545";
                 btn.innerText = "X SERVER ERROR";
-                console.error("Save failed:", e);
-
-                setTimeout(() => {
-                    btn.style.background = "";
-                    btn.innerText = originalText;
-                }, 3000);
             }
         }
 
@@ -196,24 +155,26 @@
                 currentData = await res.json();
             } catch (e) { currentData = {}; }
 
-            currentData.casters = {
-                c1_name: document.getElementById('c1_name').value,
-                c1_handle: document.getElementById('c1_handle').value,
-                c2_name: document.getElementById('c2_name').value,
-                c2_handle: document.getElementById('c2_handle').value
+            // Matching the Overlay's expected keys: p1_caster and p2_caster
+            currentData.p1_caster = {
+                name: document.getElementById('c1_name').value,
+                handle: document.getElementById('c1_handle').value
+            };
+            currentData.p2_caster = {
+                name: document.getElementById('c2_name').value,
+                handle: document.getElementById('c2_handle').value
             };
             currentData.ts = Date.now();
 
             await saveToFile(currentData);
+            return currentData; // Return data for use in sendEvent
         }
 
         async function sendEvent(action) {
-            // We update the local file first, then trigger the show/hide event
-            await saveConfig();
+            // Update names first to ensure they are current
+            const currentData = await saveConfig();
 
-            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-            let currentData = await res.json();
-
+            // Add the animation event
             currentData.caster_event = {
                 action: action,
                 ts: Date.now()
@@ -226,11 +187,15 @@
             try {
                 const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
                 const data = await res.json();
-                if (data.casters) {
-                    document.getElementById('c1_name').value = data.casters.c1_name || "";
-                    document.getElementById('c1_handle').value = data.casters.c1_handle || "";
-                    document.getElementById('c2_name').value = data.casters.c2_name || "";
-                    document.getElementById('c2_handle').value = data.casters.c2_handle || "";
+                
+                // Load from the specific p1/p2 caster objects
+                if (data.p1_caster) {
+                    document.getElementById('c1_name').value = data.p1_caster.name || "";
+                    document.getElementById('c1_handle').value = data.p1_caster.handle || "";
+                }
+                if (data.p2_caster) {
+                    document.getElementById('c2_name').value = data.p2_caster.name || "";
+                    document.getElementById('c2_handle').value = data.p2_caster.handle || "";
                 }
             } catch (e) { console.log("No existing caster data found."); }
         }
@@ -243,12 +208,11 @@
 
             document.getElementById('c1_name').value = n2;
             document.getElementById('c1_handle').value = h2;
-            document.getElementById('c2_name').value = n1; // Fixed: was p2_name
+            document.getElementById('c2_name').value = n1;
             document.getElementById('c2_handle').value = h1;
 
             await saveConfig();
         }
     </script>
 </body>
-
 </html>
