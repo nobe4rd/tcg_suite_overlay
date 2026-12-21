@@ -93,8 +93,30 @@ const fakeFetch = async (url, opts={}) => {
   await w.pushCard(); await wait(30);
   t('card_event payload', store.card_event.url==='https://i/a-2/high.jpg' && store.card_event.duration===15000 && store.card_event.slot==='p1');
 
+  // Steppers, dirty marker, segmented controls, cancelable dialog
+  d.getElementById('p1_prizes').value = '6';
+  w.step('p1_prizes', 1);
+  t('stepper respects max (prizes <= 6)', d.getElementById('p1_prizes').value === '6');
+  w.step('p1_prizes', -1);
+  t('stepper decrements', d.getElementById('p1_prizes').value === '5');
+  t('update button flagged as unsaved', d.getElementById('btnUpdate').classList.contains('dirty'));
+  await w.broadcast(); await wait(30);
+  t('dirty flag clears after update', !d.getElementById('btnUpdate').classList.contains('dirty'));
+  w.setSeg('slot', 'p2');
+  t('segmented slot sets hidden value', d.getElementById('slot').value === 'p2' && d.querySelector('.seg[data-for=slot] button[data-v=p2]').classList.contains('on'));
+  w.setSeg('slot', 'p1');
+  const nPosts = posts.length;
+  const rg = w.resetGame(); await wait(20);
+  d.getElementById('dlgCancel').click(); await rg; await wait(20);
+  t('cancelling the dialog does not save', posts.length === nPosts);
+  d.querySelector('#results .card-item').querySelector('img').click();
+  t('previewed card is highlighted', d.querySelector('#results .card-item').classList.contains('sel'));
+
   // New event
-  await w.newEvent(); await wait(30);
+  const ne = w.newEvent(); await wait(20);
+  t('confirm dialog is shown', d.getElementById('scrim').classList.contains('show'));
+  d.getElementById('dlgOk').click(); await ne; await wait(30);
+  t('dialog closes after confirm', !d.getElementById('scrim').classList.contains('show'));
   t('new event clears data, keeps colors/rarities', store.standings.length===0 && store.p1.name==='Player 1' && store.p1_color==='#0072ff' && store.rarity_enabled.length>0);
 
   // Tabs

@@ -1,88 +1,84 @@
-🎴 TCG Stream Suite
+# TCG Stream Suite
 
-A professional-grade, browser-based overlay system for TCG live streams. This suite handles score tracking, prize counts, penalty marking, and real-time card lookups with auto-scaling and word-wrap capabilities.
+A browser-based overlay system for Pokemon TCG live streams. One control page drives
+the scoreboard, card viewer, caster cards and standings overlays in OBS, and card
+search runs against a local, always-fresh index of Standard-legal cards.
 
-📁 File Structure
+## Quick start
 
-    controller.html: The "Master Control." Keep this open in a Chrome/Edge tab.
+```
+python3 server.py
+```
 
-    scoreboard.html: The main visual bar (Names, Scores, Prizes, Round Info).
+Then open <http://127.0.0.1:8000> (it redirects to `control.html`). Keep that tab open
+while you stream. Python 3 is the only requirement; there is nothing to install.
 
-    card-viewer.html: The popup overlay for showing high-resolution card art.
+On every launch the server refreshes a local card index in the background (needs
+internet, about a minute the first time, then it is reused for 24 hours). The status
+line on the Match tab shows the progress.
 
-    settings.html: Global configuration (Set rotation and player colors).
+## The control page (`control.html`)
 
-🚀 Setup Instructions
-1. Initial Configuration
+| Tab | What it does |
+|---|---|
+| **Match** | Round label, score / prizes / penalties for each side, swap sides, reset. Card search, preview and push-to-stream live on the same screen. |
+| **Players** | Pick the two players on stream from the standings list (or type a custom name), choose which side each is on, set accent colors. Names and W-L-T records go straight to the scoreboard. |
+| **Casters** | Caster names and handles; show, hide or swap the caster overlay. |
+| **Standings** | Edit the standings table (win = 3 points, tie = 1) and sync it to the standings overlay and the Players list. |
+| **Settings** | Card index status and refresh, copyable OBS URLs, and **Start a new event** (clears players, scores, standings and casters). |
 
-    Open settings.html in your browser.
+## OBS browser sources
 
-    Select the Active Rotation Sets (e.g., Paldean Fates, Temporal Forces). This limits your search results to relevant cards.
+Add each as a Browser Source using the URLs on the Settings tab
+(for example `http://127.0.0.1:8000/scoreboard.html`). Backgrounds are transparent.
 
-    Choose your Player Colors (P1 Blue / P2 Red are defaults).
+| Overlay | File | Suggested size |
+|---|---|---|
+| Scoreboard | `scoreboard.html` | 1200 x 200 |
+| Card viewer | `card-viewer.html` | 1920 x 1080 (full canvas) |
+| Casters | `caster-overlay.html` | 1920 x 1080 (full canvas) |
+| Standings | `standings-display.html` | content is about 900 px wide; position it on your canvas |
 
-    Click Save Configuration.
+## Card search
 
-2. OBS Setup
+- Search is instant and local. Legality comes from each card's own Standard flag in
+  [TCGdex](https://tcgdex.dev), so there is no set list to maintain.
+- By default only base rarities show: Common, Uncommon, Rare, Double rare (regular ex)
+  and ACE SPEC Rare. Click the rarity chips above the results to include illustration
+  rares, full arts, promos and so on. Your choice is remembered.
+- When the same card has several identical reprints, the newest printing is shown.
+- Click a card to preview it (low-res, instant). **Push to stream** sends the high-res
+  art to the card viewer, with an optional auto-hide timer.
+- `card_index.json` is generated and ignored by git. Use **Refresh card index** on the
+  Settings tab after a new set releases or a rotation happens.
 
-Add the following as Browser Sources in OBS:
+## Files
 
-    Scoreboard:
+```
+server.py               local server: serves the pages, saves stream_data.json, builds the card index
+card_index.py           builds card_index.json from TCGdex
+control.html            the single control page
+scoreboard.html         \
+card-viewer.html         |  overlays for OBS
+caster-overlay.html      |
+standings-display.html  /
+stream_data.json        shared live state (the overlays poll it)
+tools/audit_rarities.py lists the rarity values and Standard legality in TCGdex data
+tests/                  unit tests
+legacy_system/          the original separate control pages, kept as a backup
+```
 
-        URL: Local File -> scoreboard.html
+## Tests
 
-        Width: 1200 | Height: 200
+```
+python3 -m unittest discover -s tests
+```
 
-    Card Viewer:
+There is also an optional browser-less UI test for the control page
+(`npm install jsdom`, then `node tests/control_ui_test.js`).
 
-        URL: Local File -> card-viewer.html
+## Legacy pages
 
-        Width: 1920 | Height: 1080 (Set to full canvas size).
-        
-
-3. Operation
-
-    Open controller.html.
-
-    Enter player names and records (Format: W-L-D).
-
-    Use the Search Bar to find cards. Click a card to preview it, then click Push to Stream to show it on the card-viewer.html source.
-
-    Click Update Scoreboard whenever you change scores or prizes.
-
-⚡ Key Features
-🏆 Smart Scoreboard
-
-    Auto-Scaling Names: Player names will automatically shrink in font size to fit their containers.
-
-    Word Wrap: Long names will wrap into two lines before shrinking further, ensuring maximum legibility.
-
-    Mirrored Prize Tracks:
-
-        P1 (Left): Fills from right to left.
-
-        P2 (Right): Fills from left to right.
-
-    Metallic Round Info: A high-contrast, polished metallic gradient for the center divider, supporting multi-line round titles.
-
-⚠️ Penalty System
-
-    The Penalties field (0–3) converts the corresponding number of prize balls into Solid Glowing Red markers.
-
-    These markers override the "Taken" prize state to ensure judges and viewers can always see active penalties.
-
-🃏 Integrated Card Search
-
-    Powered by the TCGDex API.
-
-    Fade Timers: Set cards to auto-hide after 15 or 30 seconds to avoid cluttering the stream.
-
-    High-Res Art: Previews low-res for speed, but pushes high-res art to the stream.
-
-🛠 Troubleshooting
-
-    Scores aren't updating: Ensure all HTML files are in the same folder. This system uses localStorage, which requires the files to share the same "origin" (folder).
-
-    Search is empty: Make sure you have selected at least one set in settings.html and clicked Save.
-
-    Names look cut off: Check that your OBS Browser Source width is set to at least 1100px.
+The original `controller.html`, `settings.html`, `caster-settings.html` and
+`standings-controller.html` are in `legacy_system/` and still work against the same
+data. See `legacy_system/README.md`.

@@ -39,7 +39,11 @@ class TCGHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path.split('?')[0] == '/index-status':
+        if self.path.split('?')[0] in ('/', '/index.html'):
+            self.send_response(302)
+            self.send_header('Location', '/control.html')
+            self.end_headers()
+        elif self.path.split('?')[0] == '/index-status':
             self._send_json(200, card_index.get_status())
         else:
             super().do_GET()
