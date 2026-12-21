@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TCG Stream Control</title>
+    <style>
+        :root {
+            --bg: #0f0f0f;
+            --panel: #181818;
+            --line: #333;
+            --green: #28a745;
+            --red: #dc3545;
+            --yellow: #ffcb05;
+            --text: #e0e0e0;
+            --muted: #888;
+            --p1: #0072ff;
+            --p2: #e3350d;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0; display: flex; flex-direction: column;
+            font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text);
+        }
+
+        /* ---------- top bar + tabs ---------- */
+        #topbar { display: flex; align-items: center; gap: 16px; background: var(--panel);
+                  border-bottom: 2px solid var(--line); padding: 0 16px; flex-shrink: 0; }
+        #topbar h1 { font-size: 1em; margin: 0; color: var(--yellow); letter-spacing: 1px; white-space: nowrap; }
+        #tabs { display: flex; gap: 4px; }
+        #tabs button { background: none; border: none; border-bottom: 3px solid transparent; color: #aaa;
+                       padding: 14px 16px; font-size: 0.95em; font-weight: 600; cursor: pointer; width: auto; margin: 0; border-radius: 0; }
+        #tabs button:hover { color: #fff; }
+        #tabs button.active { color: #fff; border-bottom-color: var(--yellow); }
+        #conn { margin-left: auto; font-size: 0.8em; color: var(--muted); }
+        #conn.bad { color: var(--red); font-weight: 700; }
+
+        main { flex: 1; min-height: 0; }
+        .pane { display: none; height: 100%; overflow: auto; padding: 20px; }
+        .pane.active { display: block; }
+        #tab-match { padding: 14px; }
+        #tab-match.active { display: grid; grid-template-columns: 340px 1fr; gap: 14px; overflow: hidden; }
+
+        /* ---------- shared controls ---------- */
+        h2 { margin: 0 0 14px; font-size: 1.2em; }
+        h3 { margin: 0 0 8px; font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; color: var(--yellow); }
+        .section { background: #1e1e1e; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+        input[type=text], input[type=number], select {
+            width: 100%; background: #111; color: #fff; border: 1px solid #444; border-radius: 4px;
+            padding: 8px; font-size: 0.95em;
+        }
+        input[type=color] { width: 56px; height: 34px; padding: 0; background: none; border: 1px solid #444; border-radius: 4px; }
+        label { font-size: 0.8em; color: #aaa; display: block; margin-bottom: 3px; }
+        button { background: #333; color: #fff; border: none; border-radius: 5px; padding: 10px 14px;
+                 font-weight: 600; cursor: pointer; font-size: 0.9em; }
+        button:hover { filter: brightness(1.15); }
+        button.go { background: var(--green); }
+        button.danger { background: var(--red); }
+        button.block { width: 100%; margin-top: 8px; }
+        .row { display: flex; gap: 8px; align-items: flex-end; }
+        .row > * { flex: 1; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .hint { font-size: 0.8em; color: var(--muted); margin-top: 6px; }
+        .check { display: flex; align-items: center; gap: 8px; font-size: 0.85em; color: #ccc; margin-top: 10px; }
+        .check input { width: auto; }
+
+        /* ---------- Match tab ---------- */
+        #matchSide { overflow-y: auto; padding-right: 4px; }
+        .side-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .side-head .nm { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .side-head .rc { color: var(--muted); font-size: 0.85em; }
+        .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+        #matchMain { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+        .search-controls { display: flex; gap: 8px; }
+        .search-controls button { width: 120px; }
+        #indexStatus { font-size: 0.8em; color: var(--muted); }
+        #indexStatus.warn { color: var(--yellow); }
+        #rarityChips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chip { background: #222; color: #aaa; border: 1px solid #444; border-radius: 14px; padding: 4px 10px; font-size: 0.75em; }
+        .chip.on { background: var(--green); color: #fff; border-color: var(--green); }
+        #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; align-content: start;
+                   overflow-y: auto; flex: 1; min-height: 0; background: rgba(255,255,255,0.02); padding: 12px;
+                   border-radius: 8px; border: 1px solid #222; }
+        .card-item { display: flex; flex-direction: column; background: #222; border: 1px solid #444;
+                     border-radius: 6px; padding: 8px; height: fit-content; }
+        .card-item:hover { border-color: var(--yellow); }
+        .card-item img { display: block; width: 100%; height: auto; border-radius: 4px; margin-bottom: 6px; cursor: pointer; }
+        .card-caption { font-size: 0.65em; color: #999; text-align: center; padding: 0 2px 6px; line-height: 1.2; }
+        .card-controls button { width: 100%; padding: 4px 0; font-size: 10px; }
+        .results-note { grid-column: 1 / -1; padding: 12px; }
+        #debugLog { background: #000; color: #0f0; font-family: Consolas, monospace; font-size: 0.78em; padding: 8px;
+                    height: 90px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; flex-shrink: 0; }
+        .log-entry { border-bottom: 1px solid #111; padding: 1px 0; }
+        #prev { width: 130px; border-radius: 5px; background: #000; border: 1px solid #444; margin-bottom: 8px; min-height: 40px; }
+
+        /* ---------- Players / Casters / Standings / Settings ---------- */
+        .narrow { max-width: 880px; }
+        .player-card { border-top: 4px solid var(--p1); }
+        .player-card.right { border-top-color: var(--p2); }
+        .custom-fields { display: none; margin-top: 8px; gap: 8px; }
+        .custom-fields.show { display: grid; grid-template-columns: 2fr 1fr; }
+        .st-head, .st-row { display: grid; grid-template-columns: 3fr 70px 70px 70px 70px 90px 40px; gap: 6px; align-items: center; }
+        .st-head { font-size: 0.75em; color: #aaa; padding: 0 0 4px; }
+        .st-row { margin-bottom: 6px; }
+        .st-row input[readonly] { background: #1a1a1a; color: #aaa; }
+        .st-row .del { padding: 8px 0; background: #444; }
+        .link-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 0.85em; }
+        .link-row code { flex: 1; background: #111; padding: 6px 8px; border-radius: 4px; border: 1px solid #333; overflow: hidden; text-overflow: ellipsis; }
+        .link-row button { padding: 5px 10px; }
+        #toast { position: fixed; right: 16px; bottom: 16px; background: var(--green); color: #fff; padding: 10px 16px;
+                 border-radius: 6px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+        #toast.show { opacity: 1; }
+        #toast.err { background: var(--red); }
+    </style>
+</head>
+
+<body onload="init()">
+    <header id="topbar">
+        <h1>TCG STREAM CONTROL</h1>
+        <nav id="tabs">
+            <button data-tab="match" onclick="showTab('match')">Match</button>
+            <button data-tab="players" onclick="showTab('players')">Players</button>
+            <button data-tab="casters" onclick="showTab('casters')">Casters</button>
+            <button data-tab="standings" onclick="showTab('standings')">Standings</button>
+            <button data-tab="settings" onclick="showTab('settings')">Settings</button>
+        </nav>
+        <div id="conn">connecting...</div>
+    </header>
+
+    <main>
+        <!-- ===================== MATCH ===================== -->
+        <section id="tab-match" class="pane">
+            <div id="matchSide">
+                <div class="section">
+                    <h3>Scoreboard</h3>
+                    <label for="round_label">Round label</label>
+                    <input type="text" id="round_label" placeholder="e.g. Swiss Round 1">
+                    <div class="section" style="margin:10px 0 0; padding:10px; border-color:#2b2b2b;">
+                        <div class="side-head"><span class="dot" id="dot_p1"></span><span class="nm" id="lbl_p1">Player 1</span><span class="rc" id="rec_p1">0-0-0</span></div>
+                        <div class="stat-row">
+                            <div><label>Score</label><input type="number" id="p1_score" value="0"></div>
+                            <div><label>Prizes</label><input type="number" id="p1_prizes" value="6" min="0" max="6"></div>
+                            <div><label>Penalties</label><input type="number" id="p1_pen" value="0" min="0" max="3"></div>
+                        </div>
+                    </div>
+                    <div class="section" style="margin:10px 0 0; padding:10px; border-color:#2b2b2b;">
+                        <div class="side-head"><span class="dot" id="dot_p2"></span><span class="nm" id="lbl_p2">Player 2</span><span class="rc" id="rec_p2">0-0-0</span></div>
+                        <div class="stat-row">
+                            <div><label>Score</label><input type="number" id="p2_score" value="0"></div>
+                            <div><label>Prizes</label><input type="number" id="p2_prizes" value="6" min="0" max="6"></div>
+                            <div><label>Penalties</label><input type="number" id="p2_pen" value="0" min="0" max="3"></div>
+                        </div>
+                    </div>
+                    <button class="go block" onclick="broadcast()">UPDATE SCOREBOARD</button>
+                    <div class="row" style="margin-top:6px;">
+                        <button onclick="swapSides()" style="font-size:0.75em;">SWAP SIDES</button>
+                        <button onclick="resetGame()" style="font-size:0.75em;">RESET GAME</button>
+                    </div>
+                </div>
+
+                <div class="section" style="text-align:center;">
+                    <h3>Key Card Preview</h3>
+                    <img id="prev" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+                    <div class="grid-2" style="gap:6px; margin-bottom:8px;">
+                        <select id="slot"><option value="p1">P1 Slot</option><option value="p2">P2 Slot</option></select>
+                        <select id="fade_timer">
+                            <option value="0" selected>No Fade</option>
+                            <option value="15000">15s Fade</option>
+                            <option value="30000">30s Fade</option>
+                        </select>
+                    </div>
+                    <button class="go block" onclick="pushCard()">PUSH TO STREAM</button>
+                    <button class="block" onclick="clearCard()" style="font-size:0.75em;">HIDE NOW</button>
+                </div>
+            </div>
+
+            <div id="matchMain">
+                <div class="search-controls">
+                    <input type="text" id="search" placeholder="Search card names..."
+                        oninput="clearTimeout(searchTimer); searchTimer = setTimeout(search, 120)"
+                        onkeypress="if(event.key==='Enter') search()">
+                    <button class="go" onclick="search()">SEARCH</button>
+                </div>
+                <div id="indexStatus">Loading card index...</div>
+                <div id="rarityChips"></div>
+                <div id="results"></div>
+                <div id="debugLog"></div>
+            </div>
+        </section>
+
+        <!-- ===================== PLAYERS ===================== -->
+        <section id="tab-players" class="pane">
+            <div class="narrow">
+                <h2>Who's on stream</h2>
+                <div class="grid-2">
+                    <div class="section player-card" id="card_left">
+                        <h3>Left side (P1)</h3>
+                        <label>Player</label>
+                        <select id="pl_left_sel" onchange="onPlayerPick('left')"></select>
+                        <div class="custom-fields" id="pl_left_custom">
+                            <div><label>Name</label><input type="text" id="pl_left_name"></div>
+                            <div><label>Record</label><input type="text" id="pl_left_rec" placeholder="0-0-0"></div>
+                        </div>
+                        <div class="hint" id="pl_left_info"></div>
+                        <div style="margin-top:10px;"><label>Accent color</label><input type="color" id="p1_color" value="#0072ff" onchange="saveColors()"></div>
+                    </div>
+                    <div class="section player-card right" id="card_right">
+                        <h3>Right side (P2)</h3>
+                        <label>Player</label>
+                        <select id="pl_right_sel" onchange="onPlayerPick('right')"></select>
+                        <div class="custom-fields" id="pl_right_custom">
+                            <div><label>Name</label><input type="text" id="pl_right_name"></div>
+                            <div><label>Record</label><input type="text" id="pl_right_rec" placeholder="0-0-0"></div>
+                        </div>
+                        <div class="hint" id="pl_right_info"></div>
+                        <div style="margin-top:10px;"><label>Accent color</label><input type="color" id="p2_color" value="#e3350d" onchange="saveColors()"></div>
+                    </div>
+                </div>
+                <label class="check"><input type="checkbox" id="pl_reset" checked> Reset score, prizes and penalties (start a fresh match)</label>
+                <div class="row" style="margin-top:12px; max-width:560px;">
+                    <button class="go" onclick="setPlayers()">PUT PLAYERS ON STREAM</button>
+                    <button onclick="swapSides()">SWAP SIDES</button>
+                </div>
+                <div class="hint" style="margin-top:10px;">The player list comes from the Standings tab. Names and records go straight to the scoreboard.</div>
+            </div>
+        </section>
+
+        <!-- ===================== CASTERS ===================== -->
+        <section id="tab-casters" class="pane">
+            <div class="narrow">
+                <h2>Casters</h2>
+                <div class="row" style="max-width:560px; margin-bottom:14px;">
+                    <button class="go" onclick="casterEvent('show')">SHOW ON STREAM</button>
+                    <button class="danger" onclick="casterEvent('hide')">HIDE OVERLAY</button>
+                    <button onclick="swapCasters()">SWAP ⇄</button>
+                </div>
+                <div class="grid-2">
+                    <div class="section">
+                        <h3>Caster 1 (left)</h3>
+                        <label>Name</label><input type="text" id="c1_name" placeholder="Name">
+                        <label style="margin-top:8px;">Handle / title</label><input type="text" id="c1_handle" placeholder="@handle">
+                    </div>
+                    <div class="section">
+                        <h3>Caster 2 (right)</h3>
+                        <label>Name</label><input type="text" id="c2_name" placeholder="Name">
+                        <label style="margin-top:8px;">Handle / title</label><input type="text" id="c2_handle" placeholder="@handle">
+                    </div>
+                </div>
+                <button class="go" onclick="saveCasters()" style="margin-top:6px;">SAVE &amp; SYNC NAMES</button>
+            </div>
+        </section>
+
+        <!-- ===================== STANDINGS ===================== -->
+        <section id="tab-standings" class="pane">
+            <div class="narrow">
+                <h2>Tournament standings</h2>
+                <div class="st-head"><div>Player</div><div>W</div><div>L</div><div>T</div><div>Pts</div><div>Record</div><div></div></div>
+                <div id="st_rows"></div>
+                <div class="row" style="margin-top:10px; max-width:420px;">
+                    <button onclick="addStanding()">+ ADD PLAYER</button>
+                    <button class="go" onclick="syncStandings()">SYNC TO STREAM</button>
+                </div>
+                <div class="hint">Win = 3 points, tie = 1. Synced standings also fill the player list on the Players tab.</div>
+            </div>
+        </section>
+
+        <!-- ===================== SETTINGS ===================== -->
+        <section id="tab-settings" class="pane">
+            <div class="narrow">
+                <h2>Settings</h2>
+                <div class="section">
+                    <h3>Card index</h3>
+                    <div id="set_index_info" class="hint" style="margin:0 0 8px;">Not loaded yet.</div>
+                    <button onclick="refreshIndex()">REFRESH CARD INDEX NOW</button>
+                    <div class="hint">Standard-legal cards are downloaded from TCGdex whenever the server starts. Rarity filters live on the Match tab.</div>
+                </div>
+                <div class="section">
+                    <h3>OBS browser source URLs</h3>
+                    <div id="overlay_links"></div>
+                </div>
+                <div class="section">
+                    <h3>New event</h3>
+                    <div class="hint" style="margin:0 0 8px;">Clears players, scores, round label, standings, casters and any card on screen. Colors and rarity choices are kept.</div>
+                    <button class="danger" onclick="newEvent()">START A NEW EVENT...</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast"></div>
+
+    <script>
+        // ======================================================================
+        // Core: one shared state + one save routine (reads fresh, merges, writes)
+        // ======================================================================
+        const SERVER = location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
+        const $ = id => document.getElementById(id);
+        const TABS = ['match', 'players', 'casters', 'standings', 'settings'];
+        let latest = {};
+        let saveChain = Promise.resolve();
+        let toastTimer = null;
+
+        function toast(msg, ok = true) {
+            const t = $('toast');
+            t.textContent = msg;
+            t.className = 'show' + (ok ? '' : ' err');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 2200);
+        }
+
+        function setConn(ok) {
+            const c = $('conn');
+            c.className = ok ? '' : 'bad';
+            c.textContent = ok ? 'server connected' : 'SERVER NOT REACHABLE - start server.py';
+        }
+
+        async function readData() {
+            const res = await fetch(`${SERVER}/stream_data.json?nocache=${Date.now()}`);
+            if (!res.ok) throw new Error('could not read stream_data.json');
+            return res.json();
+        }
+
+        // Saves are queued so quick clicks can never overwrite each other.
+        function updateData(mutator, touch = true) {
+            const run = saveChain.then(async () => {
+                const d = await readData();
+                mutator(d);
+                if (touch) d.ts = Date.now();   // overlays redraw when ts changes
+                const r = await fetch(`${SERVER}/update-data`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d)
+                });
+                if (!r.ok) throw new Error('save failed (' + r.status + ')');
+                latest = d;
+                return d;
+            });
+            saveChain = run.catch(() => { });
+            return run;
+        }
+
+        // Save + toast. Returns true on success.
+        async function save(okMsg, mutator, touch = true) {
+            try {
+                await updateData(mutator, touch);
+                setConn(true);
+                if (okMsg) toast(okMsg);
+                return true;
+            } catch (e) {
+                setConn(false);
+                toast('Save failed: ' + e.message, false);
+                return false;
+            }
+        }
+
+        function showTab(name) {
+            if (!TABS.includes(name)) name = 'match';
+            document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+            document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+            if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+        }
+
+        async function init() {
+            showTab(location.hash.slice(1));
+            renderOverlayLinks();
+            try {
+                latest = await readData();
+                setConn(true);
+            } catch (e) {
+                latest = {};
+                setConn(false);
+            }
+            renderAll(latest);
+            loadIndex();
+        }
+
+        function renderAll(d) {
+            renderMatch(d);
+            renderPlayers(d);
+            renderCasters(d);
+            renderStandings(d);
+        }
+
+        // ======================================================================
+        // Match tab: scoreboard
+        // ======================================================================
+        const DEFAULT_NAME = { p1: 'Player 1', p2: 'Player 2' };
+
+        function renderMatch(d) {
+            if (d.round !== undefined) $('round_label').value = d.round;
+            for (const s of ['p1', 'p2']) {
+                const p = d[s] || {};
+                $(`${s}_score`).value = p.score ?? 0;
+                $(`${s}_prizes`).value = p.prizes ?? 6;
+                $(`${s}_pen`).value = p.pen ?? 0;
+                $(`lbl_${s}`).textContent = p.name || DEFAULT_NAME[s];
+                $(`rec_${s}`).textContent = p.rec || '0-0-0';
+            }
+            if (d.p1_color) { document.documentElement.style.setProperty('--p1', d.p1_color); $('dot_p1').style.background = d.p1_color; }
+            else $('dot_p1').style.background = 'var(--p1)';
+            if (d.p2_color) { document.documentElement.style.setProperty('--p2', d.p2_color); $('dot_p2').style.background = d.p2_color; }
+            else $('dot_p2').style.background = 'var(--p2)';
+        }
+
+        // Copies the Match-tab inputs into the data object (names/records are untouched).
+        function applyMatchInputs(d) {
+            d.round = $('round_label').value;
+            for (const s of ['p1', 'p2']) {
+                const old = d[s] || {};
+                d[s] = {
+                    name: old.name || DEFAULT_NAME[s],
+                    rec: old.rec || '0-0-0',
+                    score: $(`${s}_score`).value,
+                    prizes: parseInt($(`${s}_prizes`).value) || 0,
+                    pen: parseInt($(`${s}_pen`).value) || 0
+                };
+            }
+        }
+
+        async function broadcast() {
+            if (await save('Scoreboard updated', applyMatchInputs)) renderMatch(latest);
+        }
+
+        async function swapSides() {
+            const ok = await save('Sides swapped', d => {
+                applyMatchInputs(d);
+                const a = d.p1; d.p1 = d.p2; d.p2 = a;
+            });
+            if (ok) { renderMatch(latest); renderPlayers(latest); }
+        }
+
+        async function resetGame() {
+            if (!confirm('Reset scores, prizes and penalties?')) return;
+            const ok = await save('Game reset', d => {
+                applyMatchInputs(d);
+                for (const s of ['p1', 'p2']) { d[s].score = '0'; d[s].prizes = 6; d[s].pen = 0; }
+            });
+            if (ok) renderMatch(latest);
+        }
+
+        // ======================================================================
+        // Players tab: pick two players from the standings, choose sides
+        // ======================================================================
+        const SIDES = { left: 'p1', right: 'p2' };
+
+        function renderPlayers(d) {
+            if (d.p1_color) $('p1_color').value = d.p1_color;
+            if (d.p2_color) $('p2_color').value = d.p2_color;
+            const roster = d.standings || [];
+            for (const side of ['left', 'right']) {
+                const sel = $(`pl_${side}_sel`);
+                sel.innerHTML = '';
+                sel.add(new Option('Select a player...', ''));
+                roster.forEach((p, i) => sel.add(new Option(`${p.name} (${p.record || '0-0-0'})`, String(i))));
+                sel.add(new Option('Custom (type a name)...', 'custom'));
+
+                // Preselect whoever is live on this side right now
+                const live = d[SIDES[side]] || {};
+                const idx = roster.findIndex(p => p.name === live.name);
+                if (idx >= 0) sel.value = String(idx);
+                else if (live.name && live.name !== DEFAULT_NAME[SIDES[side]]) {
+                    sel.value = 'custom';
+                    $(`pl_${side}_name`).value = live.name;
+                    $(`pl_${side}_rec`).value = live.rec || '0-0-0';
+                } else sel.value = '';
+                onPlayerPick(side);
+            }
+        }
+
+        function onPlayerPick(side) {
+            const v = $(`pl_${side}_sel`).value;
+            $(`pl_${side}_custom`).classList.toggle('show', v === 'custom');
+            const info = $(`pl_${side}_info`);
+            if (v === '' ) info.textContent = ($(`pl_${side}_sel`).options.length <= 2) ? 'No players yet. Add them on the Standings tab, or use Custom.' : '';
+            else if (v === 'custom') info.textContent = '';
+            else {
+                const p = (latest.standings || [])[parseInt(v)];
+                info.textContent = p ? `Record ${p.record || '0-0-0'} · ${p.pts ?? 0} pts` : '';
+            }
+        }
+
+        function getSelection(side) {
+            const v = $(`pl_${side}_sel`).value;
+            if (v === '') return null;
+            if (v === 'custom') {
+                const name = $(`pl_${side}_name`).value.trim();
+                if (!name) return null;
+                return { name, rec: $(`pl_${side}_rec`).value.trim() || '0-0-0' };
+            }
+            const p = (latest.standings || [])[parseInt(v)];
+            return p ? { name: p.name, rec: p.record || '0-0-0' } : null;
+        }
+
+        async function setPlayers() {
+            const left = getSelection('left'), right = getSelection('right');
+            if (!left || !right) { toast('Choose a player for both sides first', false); return; }
+            if (left.name === right.name) { toast('Pick two different players', false); return; }
+            const reset = $('pl_reset').checked;
+            const ok = await save('Players are on stream', d => {
+                for (const [s, sel] of [['p1', left], ['p2', right]]) {
+                    const old = d[s] || {};
+                    d[s] = {
+                        name: sel.name, rec: sel.rec,
+                        score: reset ? '0' : (old.score ?? '0'),
+                        prizes: reset ? 6 : (old.prizes ?? 6),
+                        pen: reset ? 0 : (old.pen ?? 0)
+                    };
+                }
+                d.p1_color = $('p1_color').value;
+                d.p2_color = $('p2_color').value;
+            });
+            if (ok) renderMatch(latest);
+        }
+
+        async function saveColors() {
+            const ok = await save('Colors updated', d => {
+                d.p1_color = $('p1_color').value;
+                d.p2_color = $('p2_color').value;
+            });
+            if (ok) renderMatch(latest);
+        }
+
+        // ======================================================================
+        // Casters tab
+        // ======================================================================
+        function renderCasters(d) {
+            const c1 = d.p1_caster || {}, c2 = d.p2_caster || {};
+            $('c1_name').value = c1.name || ''; $('c1_handle').value = (c1.handle || '').trim();
+            $('c2_name').value = c2.name || ''; $('c2_handle').value = (c2.handle || '').trim();
+        }
+
+        function applyCasterInputs(d) {
+            d.p1_caster = { name: $('c1_name').value, handle: $('c1_handle').value };
+            d.p2_caster = { name: $('c2_name').value, handle: $('c2_handle').value };
+        }
+
+        async function saveCasters() { await save('Caster names synced', applyCasterInputs); }
+
+        async function casterEvent(action) {
+            await save(action === 'show' ? 'Casters shown' : 'Casters hidden', d => {
+                applyCasterInputs(d);
+                d.caster_event = { action, ts: Date.now() };
+            });
+        }
+
+        async function swapCasters() {
+            for (const f of ['name', 'handle']) {
+                const a = $(`c1_${f}`), b = $(`c2_${f}`);
+                [a.value, b.value] = [b.value, a.value];
+            }
+            await saveCasters();
+        }
+
+        // ======================================================================
+        // Standings tab
+        // ======================================================================
+        function renderStandings(d) {
+            $('st_rows').innerHTML = '';
+            const list = d.standings || [];
+            if (list.length === 0) addStanding();
+            list.forEach(p => {
+                const [w, l, t] = (p.record || '0-0-0').split('-');
+                addStanding(p.name, w, l, t);
+            });
+        }
+
+        function addStanding(name = '', w = 0, l = 0, t = 0) {
+            const row = document.createElement('div');
+            row.className = 'st-row';
+            const mk = (cls, type, val, ro) => {
+                const i = document.createElement('input');
+                i.type = type; i.className = cls; i.value = val;
+                if (ro) i.readOnly = true;
+                if (!ro && type === 'number') i.addEventListener('input', () => recalc(row));
+                return i;
+            };
+            const nm = mk('p-name', 'text', name); nm.placeholder = 'Player name';
+            const del = document.createElement('button');
+            del.className = 'del'; del.textContent = '×'; del.title = 'Remove';
+            del.addEventListener('click', () => row.remove());
+            row.append(nm, mk('p-w', 'number', w), mk('p-l', 'number', l), mk('p-t', 'number', t),
+                mk('p-pts', 'text', 0, true), mk('p-rec', 'text', '0-0-0', true), del);
+            $('st_rows').appendChild(row);
+            recalc(row);
+        }
+
+        function recalc(row) {
+            const n = c => parseInt(row.querySelector(c).value) || 0;
+            const w = n('.p-w'), l = n('.p-l'), t = n('.p-t');
+            row.querySelector('.p-pts').value = w * 3 + t;
+            row.querySelector('.p-rec').value = `${w}-${l}-${t}`;
+        }
+
+        async function syncStandings() {
+            const rows = [...document.querySelectorAll('#st_rows .st-row')].map(r => ({
+                name: r.querySelector('.p-name').value.trim(),
+                pts: parseInt(r.querySelector('.p-pts').value) || 0,
+                record: r.querySelector('.p-rec').value
+            })).filter(p => p.name);
+            const ok = await save('Standings synced', d => { d.standings = rows; });
+            if (ok) renderPlayers(latest);   // refresh the player pick-lists
+        }
+
+        // ======================================================================
+        // Settings tab
+        // ======================================================================
+        function renderOverlayLinks() {
+            const base = location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8000';
+            const box = $('overlay_links');
+            [['Scoreboard', 'scoreboard.html'], ['Card viewer', 'card-viewer.html'],
+             ['Casters', 'caster-overlay.html'], ['Standings', 'standings-display.html']].forEach(([label, file]) => {
+                const row = document.createElement('div');
+                row.className = 'link-row';
+                const l = document.createElement('span'); l.style.width = '90px'; l.textContent = label;
+                const c = document.createElement('code'); c.textContent = `${base}/${file}`;
+                const b = document.createElement('button'); b.textContent = 'Copy';
+                b.addEventListener('click', async () => {
+                    try { await navigator.clipboard.writeText(c.textContent); toast('Copied'); }
+                    catch (e) { toast('Copy failed - select the text instead', false); }
+                });
+                row.append(l, c, b);
+                box.appendChild(row);
+            });
+        }
+
+        function renderIndexInfo() {
+            const el = $('set_index_info');
+            if (!cardIndex) { el.textContent = 'Card index not loaded yet.'; return; }
+            const sets = Object.keys(cardIndex.sets || {}).length;
+            el.textContent = `${cardIndex.cards.length} Standard-legal cards from ${sets} sets. Last updated ${new Date(cardIndex.generated).toLocaleString()}.`;
+        }
+
+        async function newEvent() {
+            if (!confirm('Start a new event? This clears players, scores, round label, standings and casters.')) return;
+            const ok = await save('New event started', d => {
+                d.p1 = { name: DEFAULT_NAME.p1, rec: '0-0-0', score: '0', prizes: 6, pen: 0 };
+                d.p2 = { name: DEFAULT_NAME.p2, rec: '0-0-0', score: '0', prizes: 6, pen: 0 };
+                d.round = '';
+                d.standings = [];
+                d.p1_caster = { name: '', handle: '' };
+                d.p2_caster = { name: '', handle: '' };
+                d.card_event = { slot: 'p1', url: '', ts: Date.now() };
+                d.caster_event = { action: 'hide', ts: Date.now() };
+            });
+            if (ok) { $('round_label').value = ''; renderAll(latest); }
+        }
+
+        // ======================================================================
+        // Card search (local index built by server.py from TCGdex)
+        // ======================================================================
+        // Rarities shown by default (case-insensitive). Everything else is a toggle.
+        const DEFAULT_BASE_RARITIES = ['common', 'uncommon', 'rare', 'double rare', 'ace spec rare'];
+        const MAX_RESULTS = 60;
+        let cardIndex = null;
+        let enabledRarities = new Set(DEFAULT_BASE_RARITIES);
+        let searchTimer = null;
+        let indexPoll = null;
+        let currentHighUrl = '';
+
+        function logLine(msg, color) {
+            const log = $('debugLog');
+            const d = document.createElement('div');
+            d.className = 'log-entry';
+            if (color) d.style.color = color;
+            d.textContent = msg;
+            log.appendChild(d);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        async function loadIndex(poll = true) {
+            const status = $('indexStatus');
+            try {
+                const res = await fetch(`${SERVER}/card_index.json?nocache=${Date.now()}`);
+                if (!res.ok) throw new Error('index file not found yet');
+                cardIndex = await res.json();
+                restoreRarities();
+                renderRarityChips();
+                status.className = '';
+                status.textContent = `${cardIndex.cards.length} Standard-legal cards indexed (updated ${new Date(cardIndex.generated).toLocaleString()})`;
+                logLine(`Card index loaded: ${cardIndex.cards.length} cards.`, '#28a745');
+                search();
+            } catch (e) {
+                cardIndex = null;
+                status.className = 'warn';
+                status.textContent = 'Card index not ready yet. It builds when the server starts and needs internet.';
+            }
+            renderIndexInfo();
+            if (poll) pollIndexStatus();
+        }
+
+        async function pollIndexStatus() {
+            clearTimeout(indexPoll);
+            const status = $('indexStatus');
+            try {
+                const s = await (await fetch(`${SERVER}/index-status?ts=${Date.now()}`)).json();
+                if (s.state === 'building' || s.state === 'queued') {
+                    status.className = 'warn';
+                    status.textContent = `Updating card index... ${s.total ? s.done + '/' + s.total : s.message}`;
+                    indexPoll = setTimeout(pollIndexStatus, 2000);
+                } else if (s.state === 'ready') {
+                    if (!cardIndex || cardIndex.generated !== s.generated) loadIndex(false);
+                } else if (s.state === 'error') {
+                    status.className = 'warn';
+                    status.textContent = s.message;
+                }
+            } catch (e) { /* server restarting; ignore */ }
+        }
+
+        async function refreshIndex() {
+            try {
+                await fetch(`${SERVER}/refresh-index`, { method: 'POST' });
+                toast('Refreshing card index...');
+            } catch (e) { toast('Could not reach the server', false); return; }
+            pollIndexStatus();
+        }
+
+        function restoreRarities() {
+            const saved = latest.rarity_enabled;
+            const available = new Set(cardIndex.rarities.map(r => r.name.toLowerCase()));
+            let chosen = Array.isArray(saved) ? saved.map(r => String(r).toLowerCase()) : DEFAULT_BASE_RARITIES;
+            if (!chosen.some(r => available.has(r))) chosen = DEFAULT_BASE_RARITIES;
+            enabledRarities = new Set(chosen);
+        }
+
+        function saveRarities() {
+            const list = [...enabledRarities];
+            updateData(d => { d.rarity_enabled = list; }, false).catch(() => { });
+        }
+
+        function renderRarityChips() {
+            const box = $('rarityChips');
+            box.innerHTML = '';
+            cardIndex.rarities.forEach(r => {
+                const key = r.name.toLowerCase();
+                const b = document.createElement('button');
+                b.className = 'chip' + (enabledRarities.has(key) ? ' on' : '');
+                b.textContent = `${r.name} (${r.count})`;
+                b.addEventListener('click', () => {
+                    if (enabledRarities.has(key)) enabledRarities.delete(key); else enabledRarities.add(key);
+                    b.classList.toggle('on');
+                    saveRarities();
+                    search();
+                });
+                box.appendChild(b);
+            });
+        }
+
+        // Instant local search. Identical reprints collapse to the newest printing;
+        // different arts/rarities of a card stay separate when their rarity is enabled.
+        function search() {
+            const resultsDiv = $('results');
+            const query = $('search').value.trim().toLowerCase();
+            const note = text => {
+                const m = document.createElement('div');
+                m.className = 'results-note';
+                m.style.color = '#ffcb05';
+                m.textContent = text;
+                resultsDiv.appendChild(m);
+            };
+            resultsDiv.innerHTML = '';
+            if (!cardIndex) { note('Card index is not ready yet.'); return; }
+            if (query.length < 2) return;
+
+            const best = new Map();
+            let hidden = 0;
+            for (const c of cardIndex.cards) {
+                if (!c.name.toLowerCase().includes(query)) continue;
+                if (!enabledRarities.has(c.rarity.toLowerCase())) { hidden++; continue; }
+                const k = c.key + '|' + c.rarity;
+                const cur = best.get(k);
+                if (!cur || c.date > cur.date || (c.date === cur.date && c.id > cur.id)) best.set(k, c);
+            }
+            const found = [...best.values()].sort((a, b) => {
+                const as = a.name.toLowerCase().startsWith(query) ? 0 : 1;
+                const bs = b.name.toLowerCase().startsWith(query) ? 0 : 1;
+                if (as !== bs) return as - bs;
+                const n = a.name.localeCompare(b.name);
+                if (n) return n;
+                return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;   // newest first
+            });
+
+            if (found.length === 0) {
+                note(hidden
+                    ? `No "${query}" in the selected rarities (${hidden} more in other rarities; turn them on above).`
+                    : `No "${query}" found in Standard.`);
+                return;
+            }
+            found.slice(0, MAX_RESULTS).forEach(card => {
+                const div = document.createElement('div');
+                div.className = 'card-item';
+                const img = document.createElement('img');
+                img.src = `${card.image}/low.jpg`;
+                img.alt = card.name;
+                img.loading = 'lazy';
+                img.addEventListener('click', () => preview(card.image));
+                const cap = document.createElement('div');
+                cap.className = 'card-caption';
+                cap.textContent = `${card.setName} ${card.num} - ${card.rarity}`;
+                const ctl = document.createElement('div');
+                ctl.className = 'card-controls';
+                const btn = document.createElement('button');
+                btn.textContent = 'PREVIEW';
+                btn.addEventListener('click', () => preview(card.image));
+                ctl.appendChild(btn);
+                div.append(img, cap, ctl);
+                resultsDiv.appendChild(div);
+            });
+            if (found.length > MAX_RESULTS) {
+                note(`Showing ${MAX_RESULTS} of ${found.length}. Type more of the name to narrow it down.`);
+            }
+        }
+
+        // The small preview uses the low-res image (already cached as the thumbnail).
+        // The high-res URL is only fetched when the card is pushed to the stream.
+        function preview(base) {
+            currentHighUrl = `${base}/high.jpg`;
+            $('prev').src = `${base}/low.jpg`;
+        }
+
+        async function pushCard() {
+            if (!currentHighUrl) { toast('Preview a card first', false); return; }
+            await save('Card sent to stream', d => {
+                d.card_event = {
+                    slot: $('slot').value,
+                    url: currentHighUrl,
+                    duration: parseInt($('fade_timer').value),
+                    ts: Date.now()
+                };
+            }, false);
+        }
+
+        async function clearCard() {
+            await save('Card hidden', d => {
+                d.card_event = { slot: $('slot').value, url: '', ts: Date.now() };
+            }, false);
+        }
+    </script>
+</body>
+</html>

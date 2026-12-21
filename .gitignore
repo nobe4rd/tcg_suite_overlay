@@ -1,3 +1,5 @@
 card_index.json
 card_index.json.tmp
 __pycache__/
+node_modules/
+package-lock.json
