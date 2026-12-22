@@ -27,6 +27,23 @@ line on the Match tab shows the progress.
 | **Standings** | Edit the standings table (win = 3 points, tie = 1) and sync it to the standings overlay and the Players list. |
 | **Settings** | Card index status and refresh, copyable OBS URLs, and **Start a new event** (clears players, scores, standings and casters). |
 
+### Name backdrops
+
+The scoreboard can show a card's art or a Pokémon sprite behind each player's name, on top of
+the subtle wash in their accent color.
+
+1. On the **Match** tab, preview a card.
+2. Under *Name backdrop*, pick the player and **Card art** or **Pokémon sprite**, then
+   **Set as name backdrop**.
+3. On the **Players** tab you can see each backdrop, remove it, and choose the strength
+   (Subtle, Medium or Bold). A dark gradient always sits behind the names so they stay
+   readable; Subtle is the most conservative.
+
+Sprites are the official artwork from the public [PokeAPI sprites](https://github.com/PokeAPI/sprites)
+repository and need internet in the OBS browser source, like the card art does. Trainer and
+energy cards have no Pokémon, so only card art is available for them. A backdrop belongs to the
+player: it moves with them when you swap sides, and **Start a new event** clears it.
+
 ## OBS browser sources
 
 Add each as a Browser Source using the URLs on the Settings tab
@@ -62,6 +79,7 @@ scoreboard.html         \
 card-viewer.html         |  overlays for OBS
 caster-overlay.html      |
 standings-display.html  /
+overlay.css, overlay.js shared look and helpers for the overlays
 stream_data.json        shared live state (the overlays poll it)
 tools/audit_rarities.py lists the rarity values and Standard legality in TCGdex data
 tests/                  unit tests
@@ -74,8 +92,8 @@ legacy_system/          the original separate control pages, kept as a backup
 python3 -m unittest discover -s tests
 ```
 
-There is also an optional browser-less UI test for the control page
-(`npm install jsdom`, then `node tests/control_ui_test.js`).
+There are also optional browser-less UI tests for the control page and the four overlays
+(`npm install jsdom`, then `node tests/control_ui_test.js` and `node tests/overlays_ui_test.js`).
 
 ## Legacy pages
 

@@ -12,7 +12,7 @@ let store = { p1:{name:'Player 1',score:'0',prizes:6,pen:0,rec:'0-0-0'}, p2:{nam
   p1_color:'#0072ff', p2_color:'#e3350d' };
 const index = { generated:'2026-12-20T00:00:00+00:00', sets:{a:3}, rarities:[{name:'Common',count:2},{name:'Special illustration rare',count:1}],
   cards:[ {id:'a-1',name:'Pidgey',rarity:'Common',key:'k1',date:'2025-01-01',image:'https://i/a-1',setName:'A',num:'1'},
-          {id:'a-2',name:'Pidgey',rarity:'Common',key:'k1',date:'2026-01-01',image:'https://i/a-2',setName:'B',num:'2'},
+          {id:'a-2',name:'Pidgey',rarity:'Common',key:'k1',date:'2026-01-01',image:'https://i/a-2',setName:'B',num:'2',dex:25},
           {id:'a-3',name:'Pidgey',rarity:'Special illustration rare',key:'k1',date:'2026-01-01',image:'https://i/a-3',setName:'B',num:'3'} ] };
 const posts = [];
 const fakeFetch = async (url, opts={}) => {
@@ -91,7 +91,27 @@ const fakeFetch = async (url, opts={}) => {
   d.querySelector('#results img').click();
   d.getElementById('fade_timer').value = '15000';
   await w.pushCard(); await wait(30);
+  t('card_event carries the card name', store.card_event.name === 'Pidgey');
   t('card_event payload', store.card_event.url==='https://i/a-2/high.jpg' && store.card_event.duration===15000 && store.card_event.slot==='p1');
+
+  // Name backdrops
+  w.setSeg('bg_side', 'p2'); w.setSeg('bg_type', 'sprite');
+  await w.setBackdrop(); await wait(30);
+  t('sprite backdrop saved for P2', store.p2_bg && store.p2_bg.type === 'sprite' && store.p2_bg.url.endsWith('/official-artwork/25.png') && store.p2_bg.name === 'Pidgey');
+  t('Players tab shows the backdrop', d.getElementById('bgtext_p2').textContent.startsWith('Sprite') && d.getElementById('bgrm_p2').style.display === '');
+  w.setSeg('bg_side', 'p1'); w.setSeg('bg_type', 'card');
+  await w.setBackdrop(); await wait(30);
+  t('card-art backdrop saved for P1 (high-res)', store.p1_bg && store.p1_bg.type === 'card' && store.p1_bg.url === 'https://i/a-2/high.jpg');
+  await w.swapSides(); await wait(30);
+  t('swap moves backdrops with the players', store.p2_bg.type === 'card' && store.p1_bg.type === 'sprite');
+  w.eval("currentCard = { name: 'Switch', image: 'https://i/z' }");
+  w.setSeg('bg_type', 'sprite'); w.setSeg('bg_side', 'p1');
+  const nb = posts.length; await w.setBackdrop(); await wait(20);
+  t('sprite refused for a card without a Pokemon', posts.length === nb);
+  await w.clearBackdrop('p1'); await wait(30);
+  t('remove clears one backdrop only', !('p1_bg' in store) && 'p2_bg' in store);
+  await w.setStrength('bold'); await wait(30);
+  t('strength saved and shown', store.bg_strength === 'bold' && d.querySelector('.seg[data-for=bg_strength] button[data-v=bold]').classList.contains('on'));
 
   // Steppers, dirty marker, segmented controls, cancelable dialog
   d.getElementById('p1_prizes').value = '6';
@@ -117,7 +137,7 @@ const fakeFetch = async (url, opts={}) => {
   t('confirm dialog is shown', d.getElementById('scrim').classList.contains('show'));
   d.getElementById('dlgOk').click(); await ne; await wait(30);
   t('dialog closes after confirm', !d.getElementById('scrim').classList.contains('show'));
-  t('new event clears data, keeps colors/rarities', store.standings.length===0 && store.p1.name==='Player 1' && store.p1_color==='#0072ff' && store.rarity_enabled.length>0);
+  t('new event clears data, keeps colors/rarities/strength', store.standings.length===0 && !('p2_bg' in store) && store.bg_strength==='bold' && store.p1.name==='Player 1' && store.p1_color==='#0072ff' && store.rarity_enabled.length>0);
 
   // Tabs
   w.showTab('standings');

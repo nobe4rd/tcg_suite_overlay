@@ -175,6 +175,13 @@
         .custom-fields.show { display: grid; grid-template-columns: 2fr 1fr; }
         .colorline { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
         .colorline .field { width: 140px; }
+        .divider { height: 1px; background: var(--outline-variant); margin: 20px 0 16px; }
+        .bgrow { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--outline-variant); }
+        .bgrow .thumb { width: 72px; height: 44px; border-radius: 8px; background: var(--surface-4) center / cover no-repeat; flex-shrink: 0; }
+        .bgrow .thumb.sprite { background-size: contain; }
+        .bgrow .bgtext { flex: 1; min-width: 0; font-size: 13px; }
+        .bgrow .bgtext .lbl { font: 500 11px/16px var(--font); letter-spacing: .5px; text-transform: uppercase; color: var(--on-surface-variant); }
+        .bgrow .bgtext .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .st-head, .st-row { display: grid; grid-template-columns: 3fr 72px 72px 72px 72px 96px 40px; gap: 8px; align-items: center; }
         .st-head { font: 500 11px/16px var(--font); letter-spacing: .5px; text-transform: uppercase; color: var(--on-surface-variant); padding: 0 4px 8px; }
         .st-row { margin-bottom: 8px; }
@@ -290,6 +297,23 @@
                     <input type="hidden" id="fade_timer" value="0">
                     <button class="btn block" style="margin-top:16px;" onclick="pushCard()"><svg class="ic"><use href="#i-push"/></svg>Push to stream</button>
                     <button class="btn text block" style="margin-top:4px;" onclick="clearCard()"><svg class="ic"><use href="#i-hide"/></svg>Hide now</button>
+
+                    <div class="divider"></div>
+                    <div class="overline">Name backdrop</div>
+                    <div class="seg-label">Player</div>
+                    <div class="seg" data-for="bg_side">
+                        <button data-v="p1" class="on" onclick="setSeg('bg_side','p1')">Left (P1)</button>
+                        <button data-v="p2" onclick="setSeg('bg_side','p2')">Right (P2)</button>
+                    </div>
+                    <input type="hidden" id="bg_side" value="p1">
+                    <div class="seg-label" style="margin-top:12px;">Use</div>
+                    <div class="seg" data-for="bg_type">
+                        <button data-v="card" class="on" onclick="setSeg('bg_type','card')">Card art</button>
+                        <button data-v="sprite" onclick="setSeg('bg_type','sprite')">Pok&eacute;mon sprite</button>
+                    </div>
+                    <input type="hidden" id="bg_type" value="card">
+                    <button class="btn tonal block" style="margin-top:16px;" onclick="setBackdrop()">Set as name backdrop</button>
+                    <div class="support">Shows behind that player's name on the scoreboard. Preview a card first.</div>
                 </div>
             </div>
 
@@ -325,6 +349,11 @@
                         </div>
                         <div class="support" id="pl_left_info"></div>
                         <div class="colorline"><div class="field"><input type="color" id="p1_color" value="#0072ff" onchange="saveColors()"><label>Accent color</label></div></div>
+                        <div class="bgrow">
+                            <div class="thumb" id="bgthumb_p1"></div>
+                            <div class="bgtext"><div class="lbl">Name backdrop</div><div class="val" id="bgtext_p1">None (accent color only)</div></div>
+                            <button class="btn text small" id="bgrm_p1" onclick="clearBackdrop('p1')" style="display:none;">Remove</button>
+                        </div>
                     </div>
                     <div class="card player right" id="card_right">
                         <div class="overline">Right side (P2)</div>
@@ -338,7 +367,22 @@
                         </div>
                         <div class="support" id="pl_right_info"></div>
                         <div class="colorline"><div class="field"><input type="color" id="p2_color" value="#e3350d" onchange="saveColors()"><label>Accent color</label></div></div>
+                        <div class="bgrow">
+                            <div class="thumb" id="bgthumb_p2"></div>
+                            <div class="bgtext"><div class="lbl">Name backdrop</div><div class="val" id="bgtext_p2">None (accent color only)</div></div>
+                            <button class="btn text small" id="bgrm_p2" onclick="clearBackdrop('p2')" style="display:none;">Remove</button>
+                        </div>
                     </div>
+                </div>
+                <div class="card" style="margin-top:16px;">
+                    <div class="overline">Backdrop strength</div>
+                    <div class="seg" data-for="bg_strength" style="max-width:420px;">
+                        <button data-v="subtle" onclick="setStrength('subtle')">Subtle</button>
+                        <button data-v="medium" class="on" onclick="setStrength('medium')">Medium</button>
+                        <button data-v="bold" onclick="setStrength('bold')">Bold</button>
+                    </div>
+                    <input type="hidden" id="bg_strength" value="medium">
+                    <div class="support">Subtle keeps names crisp over busy art; Bold shows more of the card or sprite. Choose a backdrop by previewing a card on the Match tab, then <b>Set as name backdrop</b>.</div>
                 </div>
                 <label class="switch-row"><input type="checkbox" id="pl_reset" checked><span class="switch"></span><span>Start a fresh match (reset score, prizes and penalties)</span></label>
                 <div class="row" style="margin-top:24px; max-width:520px;">
@@ -595,6 +639,10 @@
             const ok = await save('Sides swapped', d => {
                 applyMatchInputs(d);
                 const a = d.p1; d.p1 = d.p2; d.p2 = a;
+                // a backdrop belongs to the player, so it moves with them
+                const bgA = d.p1_bg, bgB = d.p2_bg;
+                if (bgB) d.p1_bg = bgB; else delete d.p1_bg;
+                if (bgA) d.p2_bg = bgA; else delete d.p2_bg;
             });
             if (ok) { renderMatch(latest); renderPlayers(latest); }
         }
@@ -635,6 +683,7 @@
                 } else sel.value = '';
                 onPlayerPick(side);
             }
+            renderBackdrops(d);
         }
 
         function onPlayerPick(side) {
@@ -812,6 +861,7 @@
                 d.p1 = { name: DEFAULT_NAME.p1, rec: '0-0-0', score: '0', prizes: 6, pen: 0 };
                 d.p2 = { name: DEFAULT_NAME.p2, rec: '0-0-0', score: '0', prizes: 6, pen: 0 };
                 d.round = '';
+                delete d.p1_bg; delete d.p2_bg;
                 d.standings = [];
                 d.p1_caster = { name: '', handle: '' };
                 d.p2_caster = { name: '', handle: '' };
@@ -832,6 +882,7 @@
         let searchTimer = null;
         let indexPoll = null;
         let currentHighUrl = '';
+        let currentCard = null;
 
         function logLine(msg) {
             const log = $('debugLog');
@@ -967,14 +1018,14 @@
                 img.src = `${card.image}/low.jpg`;
                 img.alt = card.name;
                 img.loading = 'lazy';
-                img.addEventListener('click', () => preview(card.image));
+                img.addEventListener('click', () => preview(card));
                 const cap = document.createElement('div');
                 cap.className = 'card-caption';
                 cap.textContent = `${card.setName} ${card.num} \u00b7 ${card.rarity}`;
                 const btn = document.createElement('button');
                 btn.className = 'btn tonal small block';
                 btn.textContent = 'Preview';
-                btn.addEventListener('click', () => preview(card.image));
+                btn.addEventListener('click', () => preview(card));
                 div.append(img, cap, btn);
                 resultsDiv.appendChild(div);
             });
@@ -985,10 +1036,56 @@
 
         // The small preview uses the low-res image (already cached as the thumbnail).
         // The high-res URL is only fetched when the card is pushed to the stream.
-        function preview(base) {
-            currentHighUrl = `${base}/high.jpg`;
-            $('prev').src = `${base}/low.jpg`;
-            document.querySelectorAll('#results .card-item').forEach(c => c.classList.toggle('sel', c.dataset.base === base));
+        function preview(card) {
+            currentCard = card;
+            currentHighUrl = `${card.image}/high.jpg`;
+            $('prev').src = `${card.image}/low.jpg`;
+            document.querySelectorAll('#results .card-item').forEach(c => c.classList.toggle('sel', c.dataset.base === card.image));
+        }
+
+        // ---- Name backdrops (shown behind a player's name on the scoreboard) ----
+        const spriteUrl = dex => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dex}.png`;
+
+        async function setBackdrop() {
+            if (!currentCard) { toast('Preview a card first', false); return; }
+            const side = $('bg_side').value === 'p2' ? 'p2' : 'p1';
+            const type = $('bg_type').value === 'sprite' ? 'sprite' : 'card';
+            if (type === 'sprite' && !currentCard.dex) {
+                toast('No Pok\u00e9mon sprite for this card (trainers, energy). Use card art, or refresh the card index.', false);
+                return;
+            }
+            const bg = type === 'sprite'
+                ? { type, url: spriteUrl(currentCard.dex), name: currentCard.name }
+                : { type, url: `${currentCard.image}/high.jpg`, name: currentCard.name };
+            if (await save('Backdrop set', d => { d[side + '_bg'] = bg; })) renderBackdrops(latest);
+        }
+
+        async function clearBackdrop(side) {
+            if (await save('Backdrop removed', d => { delete d[side + '_bg']; })) renderBackdrops(latest);
+        }
+
+        async function setStrength(v) {
+            setSeg('bg_strength', v);
+            await save('Backdrop strength: ' + v, d => { d.bg_strength = v; });
+        }
+
+        function renderBackdrops(d) {
+            for (const s of ['p1', 'p2']) {
+                const bg = d[s + '_bg'];
+                const thumb = $('bgthumb_' + s), text = $('bgtext_' + s), rm = $('bgrm_' + s);
+                if (bg && /^https?:\/\//.test(bg.url || '')) {
+                    thumb.style.backgroundImage = `url("${bg.url}")`;
+                    thumb.classList.toggle('sprite', bg.type === 'sprite');
+                    text.textContent = `${bg.type === 'sprite' ? 'Sprite' : 'Card art'}: ${bg.name || ''}`;
+                    rm.style.display = '';
+                } else {
+                    thumb.style.backgroundImage = '';
+                    thumb.classList.remove('sprite');
+                    text.textContent = 'None (accent color only)';
+                    rm.style.display = 'none';
+                }
+            }
+            setSeg('bg_strength', d.bg_strength || 'medium');
         }
 
         async function pushCard() {
@@ -997,6 +1094,7 @@
                 d.card_event = {
                     slot: $('slot').value,
                     url: currentHighUrl,
+                    name: currentCard ? currentCard.name : '',
                     duration: parseInt($('fade_timer').value),
                     ts: Date.now()
                 };
