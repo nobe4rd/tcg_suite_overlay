@@ -3,140 +3,78 @@
 <head>
     <meta charset="UTF-8">
     <title>Caster Overlay</title>
+    <link rel="stylesheet" href="overlay.css">
     <style>
-        body { 
-            margin: 0; padding: 0; background: transparent; 
-            font-family: 'Segoe UI', sans-serif; color: white; 
-            font-weight: bold; overflow: hidden; 
-            width: 1920px; height: 1080px; 
-        }
-        
-        #caster-wrapper { 
-            position: absolute; bottom: 80px; left: 0; width: 100%; 
-            display: flex; justify-content: center; gap: 300px; 
-            opacity: 0; transform: translateY(40px); 
-            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-        }
+        body { width: 1920px; height: 1080px; }
 
-        /* Active state for sliding in */
-        #caster-wrapper.active { opacity: 1; transform: translateY(0); }
+        #caster-wrapper { position: absolute; bottom: 80px; left: 0; width: 100%; display: flex; justify-content: center; gap: 300px; }
 
-        .caster-box { 
-            width: 480px; height: 110px; 
-            background: rgba(10, 10, 10, 0.95); 
-            backdrop-filter: blur(8px); /* Added for that glass look */
-            border-radius: 4px; border: 1px solid #333; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.8);
-            display: flex; flex-direction: column; overflow: hidden;
-        }
+        .plate { position: relative; width: 480px; height: 104px; box-sizing: border-box; border-radius: 16px; overflow: hidden;
+                 display: flex; flex-direction: column; justify-content: center; padding: 0 28px 0 34px;
+                 background: linear-gradient(135deg, #172030, var(--ink) 70%); border: 1px solid var(--line);
+                 box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+                 opacity: 0; transform: translateY(34px); transition: opacity .6s ease, transform .7s cubic-bezier(.16, 1, .3, 1); }
+        #box_c2 { transition-delay: .1s; }
+        #caster-wrapper.active .plate { opacity: 1; transform: none; }
 
-        .caster-header { 
-            height: 38px; text-align: center; font-size: 14px; color: #ffcb05; 
-            letter-spacing: 3px; text-transform: uppercase;
-            display: flex; align-items: center; justify-content: center;
-            background: linear-gradient(180deg, #000 0%, #222 45%, #333 50%, #222 55%, #000 100%);
-            border-bottom: 2px solid #ffcb05;
-            position: relative;
-        }
+        .plate::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--pk-yellow); box-shadow: 0 0 14px rgba(255, 203, 5, .3); }
+        .plate .ballmark { width: 150px; height: 150px; right: -34px; bottom: -64px; }
 
-        /* Subtle "Shine" animation for the header */
-        .caster-header::after {
-            content: "";
-            position: absolute; top: 0; left: -100%;
-            width: 50%; height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-            animation: shine 4s infinite;
-        }
+        .live { position: absolute; top: 12px; left: 34px; display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .22em; color: var(--muted); white-space: nowrap; }
+        .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--pk-red); box-shadow: 0 0 8px var(--pk-red); animation: pulse 2s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
-        @keyframes shine {
-            0% { left: -100%; }
-            20% { left: 100%; }
-            100% { left: 100%; }
-        }
-
-        .caster-body { 
-            flex-grow: 1; display: flex; flex-direction: column; 
-            align-items: center; justify-content: center; padding: 0 20px; 
-        }
-
-        .name { 
-            font-size: 32px; text-transform: uppercase; 
-            line-height: 1; white-space: nowrap; 
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
-        }
-
-        .handle { 
-            font-size: 16px; color: #ffcb05; /* Switched to yellow to match theme */
-            font-weight: normal; margin-top: 6px; 
-            opacity: 0.8;
-        }
+        .name { position: relative; margin-top: 14px; font-size: 34px; font-weight: 800; line-height: 1.05; text-transform: uppercase; letter-spacing: .02em;
+                white-space: nowrap; overflow: hidden; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+        .handle { position: relative; margin-top: 4px; font-size: 17px; font-weight: 500; letter-spacing: .04em; color: var(--pk-yellow); white-space: nowrap;
+                  overflow: hidden; text-overflow: ellipsis; }
+        .handle:empty { display: none; }
     </style>
 </head>
 <body>
-
-<div id="caster-wrapper">
-    <div class="caster-box" id="box_c1">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
+    <div id="caster-wrapper">
+        <div class="plate" id="box_c1">
+            <div class="ballmark"></div>
+            <div class="live"><i></i>ON AIR</div>
             <div class="name" id="disp_c1_name">CASTER 1</div>
-            <div id="disp_c1_handle" class="handle">@HANDLE</div>
+            <div class="handle" id="disp_c1_handle"></div>
         </div>
-    </div>
-
-    <div class="caster-box" id="box_c2">
-        <div class="caster-header"><span>ON AIR</span></div>
-        <div class="caster-body">
+        <div class="plate" id="box_c2">
+            <div class="ballmark"></div>
+            <div class="live"><i></i>ON AIR</div>
             <div class="name" id="disp_c2_name">CASTER 2</div>
-            <div id="disp_c2_handle" class="handle">@HANDLE</div>
+            <div class="handle" id="disp_c2_handle"></div>
         </div>
     </div>
-</div>
 
-<script>
-    let lastEventTs = 0;
+    <script src="overlay.js"></script>
+    <script>
+        let lastEventTs = null;
+        const $ = id => document.getElementById(id);
 
-    async function sync() {
-        try {
-            const res = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-            const data = await res.json();
-
-            // 1. Update Names and Handles
-            if (data.p1_caster) { // Adjusting to your specific JSON keys
-                document.getElementById('disp_c1_name').textContent = data.p1_caster.name || "CASTER 1";
-                document.getElementById('disp_c1_handle').textContent = data.p1_caster.handle || "";
-            }
-            if (data.p2_caster) {
-                document.getElementById('disp_c2_name').textContent = data.p2_caster.name || "CASTER 2";
-                document.getElementById('disp_c2_handle').textContent = data.p2_caster.handle || "";
-            }
-
-            // 2. Event Listener for Animations
-            if (data.caster_event && data.caster_event.ts !== lastEventTs) {
-                lastEventTs = data.caster_event.ts;
-                
-                const wrapper = document.getElementById('caster-wrapper');
-                
-                if (data.caster_event.action === 'show') {
-                    wrapper.classList.add('active');
-                    
-                    // Optional: Auto-hide after 10 seconds if you want it to be temporary
-                    /*
-                    setTimeout(() => {
-                        wrapper.classList.remove('active');
-                    }, 10000);
-                    */
-                } else if (data.caster_event.action === 'hide') {
-                    wrapper.classList.remove('active');
-                }
-            }
-        } catch (e) { 
-            console.error("Caster Sync Error:", e); 
+        function setCaster(n, c, fallback) {
+            const name = $(`disp_c${n}_name`);
+            name.textContent = (c && c.name) || fallback;
+            $(`disp_c${n}_handle`).textContent = (c && c.handle ? String(c.handle).trim() : '');
+            OV.fit(name, 34, 20);
         }
-    }
 
-    // High frequency check for snappy animations
-    setInterval(sync, 500);
-    sync(); // Initial call
-</script>
+        OV.poll(data => {
+            if (data.p1_caster) setCaster(1, data.p1_caster, 'CASTER 1');
+            if (data.p2_caster) setCaster(2, data.p2_caster, 'CASTER 2');
+
+            const ev = data.caster_event;
+            if (ev && ev.ts !== lastEventTs) {
+                lastEventTs = ev.ts;
+                const wrapper = $('caster-wrapper');
+                if (ev.action === 'show') wrapper.classList.add('active');
+                else if (ev.action === 'hide') wrapper.classList.remove('active');
+            }
+        }, 500);
+        OV.onFonts(() => {
+            OV.fit($('disp_c1_name'), 34, 20);
+            OV.fit($('disp_c2_name'), 34, 20);
+        });
+    </script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+/* Shared look for all OBS overlays: dark glass panels, hairline borders, Pokemon yellow as the one signature color.
+   Avoids very new CSS (color-mix, :has, nesting) so it also works in older OBS browser sources. */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&display=swap');
+
+:root {
+    --ink: #0b0f16;
+    --ink-2: #131a26;
+    --line: rgba(255, 255, 255, 0.09);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.62);
+    --pk-yellow: #ffcb05;
+    --pk-red: #ee1515;
+    --font: 'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* Faint Poke Ball line-art used as a watermark (equator + center ring). Put it in a positioned box. */
+.ballmark { position: absolute; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.07); pointer-events: none; }
+.ballmark::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, 0.07); }
+.ballmark::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28%; height: 28%; margin: -14% 0 0 -14%; border-radius: 50%;
+                   border: 2px solid rgba(255, 255, 255, 0.07); background: var(--ink); box-sizing: border-box; }
+
+/* Tiny solid Poke Ball icon for labels */
+.pball { display: inline-block; width: 14px; height: 14px; border-radius: 50%; position: relative; flex-shrink: 0;
+         background: linear-gradient(180deg, var(--pk-red) 0 44%, #1a1a1a 44% 56%, #f4f4f4 56%); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55); }
+.pball::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+                background: #f4f4f4; border: 1.5px solid #1a1a1a; box-sizing: border-box; }

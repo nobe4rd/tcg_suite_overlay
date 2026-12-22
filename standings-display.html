@@ -3,143 +3,103 @@
 <head>
     <meta charset="UTF-8">
     <title>Tournament Standings</title>
+    <link rel="stylesheet" href="overlay.css">
     <style>
-        :root {
-            --accent: #ffcb05; /* Pokémon Yellow */
-            --text: #ffffff;
-            --bg-glass: rgba(15, 15, 15, 0.95); /* Deep dark background */
-            --border: 2px solid #333;
-        }
+        body { padding: 40px; }
 
-        body {
-            margin: 0;
-            padding: 40px;
-            background: transparent; /* Essential for OBS transparency */
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: var(--text);
-        }
+        #panel { width: 900px; margin: 0 auto; border-radius: 20px; overflow: hidden; transform-origin: top center;
+                 background: rgba(11, 15, 22, .95); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .7); }
 
-        #standings-container {
-            width: 900px;
-            margin: 0 auto;
-            background: var(--bg-glass);
-            border: var(--border);
-            border-radius: 12px;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
-            overflow: hidden;
-            backdrop-filter: blur(10px); /* Blurs whatever is behind the box */
-        }
+        header { position: relative; display: flex; align-items: center; justify-content: space-between; height: 68px; padding: 0 28px;
+                 background: linear-gradient(180deg, #171e2b, #0e131c); box-shadow: inset 0 2px 0 var(--pk-yellow); }
+        .ttl { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+        .ttl .pball { width: 20px; height: 20px; }
+        .ttl .pball::after { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; }
+        .rnd { font-size: 15px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--pk-yellow); }
 
-        /* THE GRID: This ensures Rank, Player, Pts, and Record never drift apart */
-        .standings-row {
-            display: grid;
-            /* Column Logic: 80px (Rank), Flexible Space (Name), 100px (Pts), 150px (Record) */
-            grid-template-columns: 80px 1fr 100px 150px;
-            align-items: center;
-            padding: 15px 25px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
+        .row { display: grid; grid-template-columns: 72px 1fr 90px 130px; align-items: center; height: 46px; padding: 0 28px 0 20px;
+               border-bottom: 1px solid rgba(255, 255, 255, .05); --acc: 255,203,5; }
+        .cols { height: 34px; font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+        .cols div, .row .rank, .row .pts, .row .rec { text-align: center; }
+        .cols div:nth-child(2) { text-align: left; }
 
-        /* Header Style */
-        .header {
-            background: #000;
-            color: var(--accent);
-            font-weight: 800;
-            text-transform: uppercase;
-            font-size: 0.85em;
-            letter-spacing: 2px;
-            border-bottom: 3px solid var(--accent);
-        }
+        .row.player { animation: rise .4s ease-out both; }
+        @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .row.player:nth-child(even) { background: rgba(255, 255, 255, .02); }
 
-        /* Row Alternation for readability */
-        .player-row:nth-child(even) {
-            background: rgba(255, 255, 255, 0.02);
-        }
+        .rank span { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+                     font-size: 16px; font-weight: 700; color: var(--muted); }
+        .rank .r1 { background: #ffcb05; color: #1a1400; }
+        .rank .r2 { background: #cfd8e3; color: #141a22; }
+        .rank .r3 { background: #d08a4e; color: #1d1106; }
 
-        .rank { 
-            font-weight: bold; 
-            color: var(--accent); 
-            text-align: center;
-            font-size: 1.2em;
-        }
+        .nm { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 18px; }
+        .pts { font-size: 22px; font-weight: 800; color: var(--pk-yellow); font-variant-numeric: tabular-nums; }
+        .rec { font-size: 18px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
 
-        .player-name {
-            font-weight: 600;
-            font-size: 1.1em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis; /* Adds "..." if name is too long */
-            padding-right: 20px;
-        }
-
-        .stat {
-            text-align: center;
-            font-family: 'Consolas', 'Courier New', monospace; /* Monospace keeps numbers aligned */
-        }
-
-        .pts { color: #28a745; font-weight: bold; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 1.1em;}
-        .record { color: #aaa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 1.1em;}
-
-        /* Animation for data updates */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .updated { animation: fadeIn 0.4s ease-out; }
+        /* Players currently on the scoreboard get their accent color */
+        .row.player.live { background: linear-gradient(90deg, rgba(var(--acc), .28), rgba(var(--acc), .06) 60%, rgba(var(--acc), 0)); box-shadow: inset 4px 0 0 rgb(var(--acc)); }
+        .row.player.live .nm { font-weight: 800; }
     </style>
 </head>
 <body>
-
-    <div id="standings-container">
-        <div class="standings-row header">
-            <div style="text-align: center;">Rank</div>
-            <div>Player</div>
-            <div style="text-align: center;">Pts</div>
-            <div style="text-align: center;">Record</div>
-        </div>
-
+    <div id="panel">
+        <header>
+            <div class="ttl"><i class="pball"></i>Standings</div>
+            <div class="rnd" id="round_lbl"></div>
+        </header>
+        <div class="row cols"><div>#</div><div>Player</div><div>Pts</div><div>Record</div></div>
         <div id="standings-list"></div>
     </div>
 
+    <script src="overlay.js"></script>
     <script>
-        let lastTs = 0;
+        let lastTs = null;
+        const MAX_HEIGHT = 1000;     // shrink the whole panel if a big field would not fit a 1080p canvas
 
-        async function syncStandings() {
-            try {
-                const response = await fetch('http://127.0.0.1:8000/stream_data.json?nocache=' + Date.now());
-                if (!response.ok) return;
-                
-                const data = await response.json();
-
-                // Only update if the JSON timestamp has changed
-                if (data.ts !== lastTs) {
-                    lastTs = data.ts;
-                    render(data.standings || []);
-                }
-            } catch (e) {
-                console.error("Standings Sync Error:", e);
-            }
+        function cell(cls, text) {
+            const el = document.createElement('div');
+            el.className = cls;
+            el.textContent = text;
+            return el;
         }
 
-        function render(players) {
+        function render(data) {
+            const players = data.standings || [];
             const list = document.getElementById('standings-list');
-            
-            // Logic: Sort by Points (Highest to Lowest)
-            const sorted = [...players].sort((a, b) => (b.pts || 0) - (a.pts || 0));
+            list.innerHTML = '';
+            document.getElementById('round_lbl').textContent = data.round || '';
 
-            list.innerHTML = sorted.map((p, i) => `
-                <div class="standings-row player-row updated">
-                    <div class="rank">${i + 1}</div>
-                    <div class="player-name">${p.name || '---'}</div>
-                    <div class="stat pts">${p.pts || 0}</div>
-                    <div class="stat record">${p.record || '0-0-0'}</div>
-                </div>
-            `).join('');
+            // sides currently on the scoreboard (matched by name)
+            const live = {};
+            const n1 = data.p1 && data.p1.name, n2 = data.p2 && data.p2.name;
+            if (n1) live[n1] = OV.rgb(data.p1_color, '0,114,255');
+            if (n2) live[n2] = OV.rgb(data.p2_color, '227,53,13');
+
+            [...players].sort((a, b) => (b.pts || 0) - (a.pts || 0)).forEach((p, i) => {
+                const row = document.createElement('div');
+                row.className = 'row player';
+                if (p.name && live[p.name]) { row.classList.add('live'); row.style.setProperty('--acc', live[p.name]); }
+
+                const rank = document.createElement('div');
+                rank.className = 'rank';
+                const badge = document.createElement('span');
+                badge.textContent = i + 1;
+                if (i < 3) badge.className = 'r' + (i + 1);
+                rank.appendChild(badge);
+
+                row.append(rank, cell('nm', p.name || '---'), cell('pts', p.pts || 0), cell('rec', p.record || '0-0-0'));
+                list.appendChild(row);
+            });
+
+            const panel = document.getElementById('panel');
+            panel.style.transform = '';
+            const h = panel.offsetHeight;
+            if (h > MAX_HEIGHT) panel.style.transform = `scale(${MAX_HEIGHT / h})`;
         }
 
-        // Check for updates every 3 seconds (Standings change less often than scores)
-        setInterval(syncStandings, 3000);
-        syncStandings(); // Initial run
+        // standings change less often than scores, but the live highlight should follow the scoreboard
+        OV.poll(d => { if (d.ts !== lastTs) { lastTs = d.ts; render(d); } }, 1000);
     </script>
 </body>
 </html>
