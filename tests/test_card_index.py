@@ -68,6 +68,15 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(keys["a-1"], keys["b-1"])
         self.assertNotEqual(keys["a-1"], keys["b-2"])
 
+    def test_dex_number_is_indexed_for_pokemon_only(self):
+        cards = {"a-1": card("a-1", "Pikachu", dexId=[25]),
+                 "a-2": card("a-2", "Professor's Research", category="Trainer")}
+        sets = {"a": {"name": "A", "releaseDate": "2025-01-01", "cards": list(cards)}}
+        idx = ci.build_index(fetch=make_fake(cards, sets), today=TODAY)
+        dex = {c["id"]: c["dex"] for c in idx["cards"]}
+        self.assertEqual(dex["a-1"], 25)
+        self.assertIsNone(dex["a-2"])
+
     def test_too_many_failures_aborts(self):
         ids = [f"a-{i}" for i in range(20)]
         cards = {i: card(i, "X") for i in ids[:10]}  # half 404
@@ -90,9 +99,18 @@ class IndexTests(unittest.TestCase):
             path = os.path.join(d, "i.json")
             self.assertFalse(ci.is_fresh(path))
             now = datetime.datetime.now(datetime.timezone.utc)
-            ci.write_index(path, {"generated": now.isoformat(), "cards": []})
+            ci.write_index(path, {"generated": now.isoformat(), "version": ci.INDEX_VERSION, "cards": []})
             self.assertTrue(ci.is_fresh(path))
             self.assertFalse(ci.is_fresh(path, now=now + datetime.timedelta(hours=25)))
+
+    def test_index_from_an_older_format_is_rebuilt(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "i.json")
+            now = datetime.datetime.now(datetime.timezone.utc)
+            ci.write_index(path, {"generated": now.isoformat(), "version": ci.INDEX_VERSION - 1, "cards": []})
+            self.assertFalse(ci.is_fresh(path))          # recent, but the wrong format
+            ci.write_index(path, {"generated": now.isoformat(), "cards": []})   # no version at all (the original v1 files)
+            self.assertFalse(ci.is_fresh(path))
 
 
 if __name__ == "__main__":

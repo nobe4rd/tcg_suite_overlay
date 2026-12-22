@@ -22,7 +22,7 @@ WINDOW_YEARS = 3          # Standard never reaches back further than this
 MAX_AGE_HOURS = 24        # reuse an index younger than this on launch
 WORKERS = 12
 MAX_FAILURE_RATE = 0.05   # abort (keep the old index) if more cards fail than this
-INDEX_VERSION = 1
+INDEX_VERSION = 2          # bump when the record format changes: older files are then rebuilt on launch (v2 added "dex")
 
 # Fields that make two printings "the same card" (identical game text).
 _KEY_FIELDS = ("name", "category", "stage", "hp", "types", "evolveFrom",
@@ -135,6 +135,8 @@ def build_index(fetch=fetch_json, today=None, progress=None):
         if not card.get("image"):
             continue
         rarity = card.get("rarity") or "Unknown"
+        dex_ids = card.get("dexId") or []
+        dex = dex_ids[0] if dex_ids and isinstance(dex_ids[0], int) else None   # Pokemon number, for sprites
         cards.append({
             "id": cid,
             "name": card.get("name", ""),
@@ -146,6 +148,7 @@ def build_index(fetch=fetch_json, today=None, progress=None):
             "image": card["image"],
             "date": date,
             "key": card_key(card),
+            "dex": dex,
         })
         rarity_counts[rarity] = rarity_counts.get(rarity, 0) + 1
         kept_sets[sid] = kept_sets.get(sid, 0) + 1
@@ -162,15 +165,21 @@ def build_index(fetch=fetch_json, today=None, progress=None):
     }
 
 
-def _read_generated(path):
+def _read_field(path, field):
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f).get("generated")
+            return json.load(f).get(field)
     except Exception:
         return None
 
 
+def _read_generated(path):
+    return _read_field(path, "generated")
+
+
 def is_fresh(path, now=None):
+    if _read_field(path, "version") != INDEX_VERSION:
+        return False          # written by an older version of this code
     gen = _read_generated(path)
     if not gen:
         return False
