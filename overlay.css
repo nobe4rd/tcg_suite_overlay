@@ -13,7 +13,10 @@
     --font: 'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
-html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+html, body { margin: 0; padding: 0; background: transparent; }
+/* Only the viewport hides overflow (no scrollbars). Never put overflow on body: when html already has it,
+   body clips to its own box, which cuts soft shadows off in a hard line just outside the panel. */
+html { overflow: hidden; }
 body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased; }
 
 /* Faint Poke Ball line-art used as a watermark (equator + center ring). Put it in a positioned box. */
